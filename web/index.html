@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>People Review · AGIM</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f2ee;--panel:#fffdf9;--ink:#1d1b18;--mute:#77716a;--line:#e4dfd6;--acc:#7a3cff;--acc2:#b48cff;--ok:#1f9d6b;--warn:#d98a00;--bad:#d64545;--shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06);--r:14px}
+[data-theme=dark]{--bg:#121116;--panel:#1b1a21;--ink:#f1eef7;--mute:#9a94a8;--line:#2d2b36;--acc:#a37bff;--acc2:#6b45d6;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .3s,color .3s}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;transition:transform .12s,background .2s,border-color .2s,box-shadow .2s}
+button:hover{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 15%,transparent)}
+button:active{transform:scale(.96)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{background:transparent;border-color:transparent}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--mute)}
+/* header */
+header{position:sticky;top:0;z-index:20;display:flex;gap:10px;align-items:center;padding:10px 18px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:16px;letter-spacing:.2px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#ff7ab6);display:inline-block}
+.search{flex:1;max-width:420px;position:relative}
+.search input{width:100%;padding:8px 12px 8px 34px;border-radius:12px;border:1px solid var(--line);background:var(--panel);outline:none;transition:border-color .2s,box-shadow .2s}
+.search input:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.5}
+.search kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+.spacer{flex:1}
+.ring{position:relative;width:40px;height:40px}.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:4}.ring .bgc{stroke:var(--line)}.ring .fg{stroke:var(--ok);stroke-linecap:round;transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:10px}
+.progress-txt{font-size:12px;color:var(--mute);line-height:1.2;white-space:nowrap}
+/* filters */
+.bar{display:flex;gap:8px;align-items:center;padding:12px 18px 4px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:6px 12px;border:1px solid var(--line);background:var(--panel);display:inline-flex;gap:7px;align-items:center;user-select:none}
+.chip .n{font-size:11px;background:var(--bg);border-radius:999px;padding:0 7px;min-width:22px;text-align:center;transition:transform .3s}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip.on .n{background:color-mix(in srgb,var(--bg) 25%,transparent);color:inherit}
+.bar select{border-radius:999px;padding:6px 10px;border:1px solid var(--line);background:var(--panel)}
+.size{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:12px}
+/* selection bar */
+.selbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:30;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);padding:8px 10px 8px 16px;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.selbar.show{transform:translate(-50%,0)}
+.selbar button{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 30%,transparent)}
+.selbar button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+/* grid */
+main{padding:10px 18px 120px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,168px),1fr));gap:14px}
+.card{position:relative;background:var(--panel);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,outline-color .2s;outline:3px solid transparent;outline-offset:-3px;animation:pop .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(min(var(--i),24) * 18ms)}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.14)}
+.card.picked{outline-color:var(--acc)}
+.card.drop{outline-color:var(--ok);transform:scale(1.04)}
+.card.dragging{opacity:.4}
+.card.flash{animation:flash .9s}
+@keyframes flash{30%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 45%,transparent)}}
+.ph{aspect-ratio:1;position:relative;overflow:hidden;background:var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s;opacity:0}
+.ph img.ld{opacity:1}.card:hover .ph img{transform:scale(1.07)}
+.count{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;backdrop-filter:blur(4px)}
+.pick{position:absolute;left:8px;top:8px;width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.85);border:2px solid #fff;display:grid;place-items:center;opacity:0;transform:scale(.8);transition:.2s}
+.card:hover .pick,.card.picked .pick,body.selecting .pick{opacity:1;transform:none}
+.card.picked .pick{background:var(--acc);border-color:var(--acc)}.card.picked .pick::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.badge{position:absolute;right:8px;top:8px;font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;color:#fff;letter-spacing:.3px}
+.b-ok{background:var(--ok)}.b-sug{background:var(--acc)}.b-warn{background:var(--warn)}.b-bad{background:var(--bad)}.b-hid{background:#777}.b-named{background:#3b82f6}
+.meta{padding:9px 11px 11px}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm.un{color:var(--mute);font-weight:500;font-style:italic}
+.sub{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:80px 0;font-size:15px}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,8,20,.35);opacity:0;pointer-events:none;transition:opacity .3s;z-index:39}
+.scrim.show{opacity:1;pointer-events:auto}
+aside{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--panel);z-index:40;transform:translateX(105%);transition:transform .4s cubic-bezier(.2,.9,.25,1);box-shadow:-20px 0 60px rgba(0,0,0,.2);display:flex;flex-direction:column}
+aside.show{transform:none}
+.dhead{display:flex;gap:14px;padding:18px;border-bottom:1px solid var(--line);align-items:center}
+.dhead .big{width:96px;height:96px;border-radius:20px;object-fit:cover;box-shadow:var(--shadow);transition:transform .3s}
+.dhead .big:hover{transform:scale(1.05) rotate(-1deg)}
+.dhead h2{margin:0;font-size:20px;line-height:1.2}
+.dhead .sub{font-size:12.5px}
+.navbtns{margin-left:auto;display:flex;gap:6px;align-self:flex-start}
+.navbtns button{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:10px}
+.dbody{overflow:auto;padding:16px 18px 30px;flex:1}
+.dbody.swap{animation:swap .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{from{opacity:0;transform:translateX(var(--dx,20px))}}
+.sec{margin:0 0 18px}.sec>label,.lbl{display:block;font-size:11.5px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:0 0 7px}
+.sugg{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--acc) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);margin-bottom:18px}
+.sugg .t{font-weight:600;font-size:15px}.sugg .flags{margin:6px 0 0;padding:0;list-style:none;font-size:12px;color:var(--warn)}
+.sugg .row{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .chip{padding:5px 11px;font-size:13px;cursor:pointer;transition:.15s}
+.chips .chip:hover{border-color:var(--acc)}
+.chips .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.inp{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);outline:none;transition:border-color .2s,box-shadow .2s}
+.inp:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 15%,transparent);background:var(--panel)}
+.inp.big{font-size:18px;font-weight:600}
+textarea.inp{min-height:64px;resize:vertical}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 12px}
+.seg button.on{background:var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.15);color:var(--acc);font-weight:600}
+.switches{display:grid;gap:8px}
+.sw{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);cursor:pointer;user-select:none;transition:background .2s}
+.sw:hover{background:var(--bg)}
+.sw .tg{width:40px;height:23px;border-radius:999px;background:var(--line);position:relative;transition:background .25s;flex:none}
+.sw .tg::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.sw.on .tg{background:var(--ok)}.sw.on .tg::after{transform:translateX(17px)}
+.sw.danger.on .tg{background:var(--bad)}
+.sw small{display:block;color:var(--mute);font-size:11.5px}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
+.face{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;cursor:pointer;outline:3px solid transparent;outline-offset:-3px;transition:transform .15s,outline-color .15s}
+.face img{width:100%;height:100%;object-fit:cover;display:block}
+.face:hover{transform:scale(1.06);z-index:1}
+.face.sel{outline-color:var(--acc)}.face.sel::after{content:"✓";position:absolute;top:3px;left:3px;background:var(--acc);color:#fff;width:18px;height:18px;border-radius:6px;font-size:12px;display:grid;place-items:center}
+.face.cov::before{content:"★";position:absolute;right:4px;top:2px;color:#ffd24a;text-shadow:0 1px 3px #000;font-size:14px;z-index:1}
+.ftools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 9px;align-items:center}
+.ftools .hint{font-size:11.5px;color:var(--mute);margin-left:auto}
+.moveto{display:flex;gap:6px;flex:1;min-width:210px}
+.moveto input{flex:1;padding:7px 10px}
+/* lightbox */
+.lb{position:fixed;inset:0;z-index:60;background:rgba(8,6,14,.92);display:none;align-items:center;justify-content:center;flex-direction:column}
+.lb.show{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.lb img{max-width:92vw;max-height:80vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:zoomin .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes zoomin{from{transform:scale(.94);opacity:0}}
+.lb .cap{color:#ddd;margin-top:12px;font-size:13px;text-align:center;max-width:80vw}
+.lb .nv{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.12);border:0;color:#fff;font-size:24px}
+.lb .nv:hover{background:rgba(255,255,255,.25)}
+.lb .prev{left:20px}.lb .next{right:20px}
+.lb .x{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.12);border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px}
+.lb .strip{display:flex;gap:6px;margin-top:12px;max-width:90vw;overflow-x:auto;padding:4px}
+.lb .strip img{width:56px;height:56px;object-fit:cover;border-radius:8px;opacity:.5;cursor:pointer;animation:none;box-shadow:none;transition:opacity .2s}
+.lb .strip img.on,.lb .strip img:hover{opacity:1}
+/* quick-name focus mode */
+.qm{position:fixed;inset:0;z-index:50;background:radial-gradient(1200px 600px at 50% 0%,color-mix(in srgb,var(--acc) 22%,var(--bg)),var(--bg));display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.qm.show{display:flex;animation:fade .3s}
+.qm .stage{width:min(560px,100%);text-align:center}
+.qm .stage.anim{animation:slidein .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes slidein{from{opacity:0;transform:translateX(40px) scale(.98)}}
+.qm .hero{width:220px;height:220px;border-radius:32px;object-fit:cover;box-shadow:0 20px 50px rgba(0,0,0,.25);cursor:zoom-in}
+.qm .mini{display:flex;gap:6px;justify-content:center;margin:12px 0 16px}
+.qm .mini img{width:46px;height:46px;border-radius:10px;object-fit:cover;opacity:.85;cursor:pointer;transition:transform .15s}
+.qm .mini img:hover{transform:scale(1.1);opacity:1}
+.qm .top{position:absolute;top:16px;left:20px;right:20px;display:flex;align-items:center;gap:12px}
+.qm .pbar{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.qm .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#ff7ab6);transition:width .4s}
+.qm .form{display:grid;gap:10px;text-align:left}
+.qm .acts{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.qm .keys{margin-top:14px;font-size:12px;color:var(--mute)}
+/* toasts */
+.toasts{position:fixed;left:18px;bottom:18px;z-index:70;display:grid;gap:8px}
+.toast{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;animation:tin .35s cubic-bezier(.2,.9,.3,1.3)}
+.toast.out{animation:tout .3s forwards}
+.toast button{background:transparent;color:#c9b3ff;border:0;padding:0;font-weight:700}
+@keyframes tin{from{opacity:0;transform:translateY(16px) scale(.95)}}@keyframes tout{to{opacity:0;transform:translateX(-20px)}}
+.help{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.4);display:none;place-items:center}
+.help.show{display:grid;animation:fade .2s}
+.help>div{background:var(--panel);border-radius:18px;padding:22px 26px;min-width:320px;box-shadow:var(--shadow)}
+.help table{border-collapse:collapse}.help td{padding:5px 12px 5px 0}
+@media (max-width:700px){header{flex-wrap:wrap}.progress-txt{display:none}main{--cw:130px!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="gate" id="gate"><div class="gbox">
+  <div class="brand" style="justify-content:center;font-size:20px"><i></i>People Review</div>
+  <p>Photos and details are kept in the AGIM Google Drive. Sign in with a Google account that the <b>People Directory</b> folder is shared with.</p>
+  <button class="pri" id="gIn">Sign in with Google</button>
+  <p class="gmsg" id="gMsg"></p>
+  <p class="gfine">This page stores nothing itself. It reads the shared folder and saves only its own review file and Directory sheet there.</p>
+</div></div>
+<style>.gate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--bg);padding:20px}.gbox{max-width:420px;text-align:center}.gbox p{color:var(--mute)}.gbox .pri{font-size:16px;padding:12px 22px;margin:8px 0}.gmsg{color:var(--bad)!important;min-height:1.4em}.gfine{font-size:12px}img.missing{filter:grayscale(1);opacity:.3}</style>
+
+<header>
+  <div class="brand"><i></i>People Review</div>
+  <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search names, roles, Person id…" autocomplete="off"><kbd>/</kbd></div>
+  <div class="spacer"></div>
+  <div class="ring" title="Confirmed people"><svg width="40" height="40"><circle class="bgc" cx="20" cy="20" r="16"/><circle class="fg" id="ringfg" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><b id="ringpct">0%</b></div>
+  <div class="progress-txt"><b id="ptxt">0 confirmed</b><br><span id="ptxt2"></span></div>
+  <button class="pri" id="bQuick" title="Name people one by one (Q)">⚡ Quick name</button>
+  <span class="progress-txt" id="pdStatus"></span>
+  <button id="bSave" title="Save to Drive now (Ctrl+S)">Save</button>
+  <button id="bSheet" title="Write named people to the Directory Google Sheet">Directory sheet</button>
+  <button id="bBackup" title="Download a copy of the review file">Backup</button>
+  <button id="bLoad" title="Import a review file saved from the old local page">Import</button>
+  <button class="ghost" id="bOut" title="Sign out">⎋</button>
+  <button id="bCsv">Export CSV</button>
+  <button class="ghost" id="bTheme" title="Light / dark">◐</button>
+  <button class="ghost" id="bHelp" title="Shortcuts (?)">?</button>
+</header>
+<div class="bar" id="filters"></div>
+<main id="grid"></main>
+<div class="selbar" id="selbar"><span id="selcount"></span><button class="pri" id="sMerge">Merge</button><button id="sHide">Hide</button><button id="sClear">Clear</button></div>
+<div class="scrim" id="scrim"></div>
+<aside id="drawer"><div class="dhead" id="dhead"></div><div class="dbody" id="dbody"></div></aside>
+<div class="lb" id="lb"><button class="x" id="lbx">✕</button><button class="nv prev" id="lbp">‹</button><img id="lbimg" alt=""><button class="nv next" id="lbn">›</button><div class="cap" id="lbcap"></div><div class="strip" id="lbstrip"></div></div>
+<div class="qm" id="qm"></div>
+<div class="help" id="help"><div><h3 style="margin-top:0">Keyboard shortcuts</h3><table>
+<tr><td><kbd>/</kbd></td><td>Search</td></tr><tr><td><kbd>Q</kbd></td><td>Quick name mode</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next person (panel open)</td></tr>
+<tr><td><kbd>A</kbd></td><td>Accept flyer suggestion</td></tr><tr><td><kbd>C</kbd></td><td>Toggle confirmed</td></tr>
+<tr><td><kbd>H</kbd></td><td>Toggle hidden</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save file</td></tr><tr><td><kbd>Esc</kbd></td><td>Close</td></tr>
+<tr><td>Drag a card onto another</td><td>Merge them</td></tr><tr><td>Shift+click faces</td><td>Select a range</td></tr>
+<tr><td colspan="2" style="color:var(--mute);padding-top:10px">Quick mode: <kbd>Enter</kbd> save &amp; next · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save, confirm &amp; next · <kbd>Esc</kbd> exit</td></tr>
+</table><div style="text-align:right;margin-top:12px"><button id="helpx">Close</button></div></div></div>
+<div class="toasts" id="toasts"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<datalist id="dlNames"></datalist><datalist id="dlPeople"></datalist>
+
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="window.gisReady&&gisReady()"></script>
+<script src="drive.js"></script>
+<script src="app.js"></script>
+<script>
+'use strict';
+let gisOk=false;
+function gisReady(){if(gisOk)return;gisOk=true;try{PD.initAuth()}catch(e){document.getElementById('gMsg').textContent=e.message}}
+if(window.google&&google.accounts)gisReady();
+document.getElementById('gIn').onclick=async()=>{
+  const m=document.getElementById('gMsg');m.textContent='';
+  if(!gisOk){m.textContent='Google sign-in is still loading — try again in a moment.';return}
+  const b=document.getElementById('gIn');b.disabled=true;b.textContent='Loading…';
+  try{const r=await PD.start(true);startApp(r.data,r.state);document.getElementById('gate').remove();
+      if(!r.state)setTimeout(()=>PD.status('Not saved yet — your first change creates review.json'),500)}
+  catch(e){console.error(e);m.textContent=e.message;b.disabled=false;b.textContent='Sign in with Google'}};
+</script>
+</body>
+</html>

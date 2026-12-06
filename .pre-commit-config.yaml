@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: no-people-data
+        name: block photos and personal data
+        entry: python scripts/guard_no_data.py
+        language: system
+        pass_filenames: true

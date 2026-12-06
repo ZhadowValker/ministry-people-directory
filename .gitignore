@@ -1,0 +1,25 @@
+# ---- people's data: lives in Google Drive, never in git ----
+config.json
+faces/
+photos/
+data/
+_people_work/
+People/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.json
+!config.example.json
+*.jsonl
+*.csv
+*.xlsx
+# ---- tools ----
+models/
+*.onnx
+*.traineddata
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/

@@ -1,0 +1,96 @@
+# Ministry People Directory
+
+Finds the people in AGIM's ministry photos, groups each person's faces, suggests names from flyer text, and gives leaders a review app to confirm names and build a directory.
+
+**This repository holds code only.** Every photo, face, name, phone number and testimony lives in the AGIM Google Drive (agimusa22), in a folder called `People Directory`. A guard in CI and in pre-commit refuses images, JSON data, CSV and spreadsheets, so data can't be committed by accident.
+
+```
+GitHub (this repo) ── pipeline code ──▶ your PC ──writes──▶ Google Drive "People Directory"
+        └── web/ ──GitHub Pages──▶ browser ──Google sign-in──▶ reads / saves the same Drive folder
+```
+
+## Parts
+
+| Folder | What it is |
+|---|---|
+| `pipeline/` | Python steps: index photos and set aside duplicates → find faces (YuNet) and fingerprints (SFace) → group into people → read flyer text (Tesseract, English + Telugu) → suggest names → write `review_data.json` |
+| `web/` | The review app (quick-name mode, drag to merge, split, undo, lightbox, Directory sheet). Static, served by GitHub Pages; all data comes from Drive after sign-in |
+| `scripts/guard_no_data.py` | Fails on anything that looks like people's data |
+
+## The Drive folder
+
+Everything below is created by the pipeline or the app inside `People Directory/`:
+
+| File | Written by | Purpose |
+|---|---|---|
+| `photos/<sha1>.jpg` | pipeline | web-size copy of each source photo (originals are never touched) |
+| `faces/<id>.jpg`, `faces.jsonl` | pipeline | face crops and fingerprints; ids only ever grow |
+| `photo_index.json`, `faces_done.json` | pipeline | lets re-runs process only new photos |
+| `people.json` | pipeline | groups of faces; person ids stay stable across runs |
+| `ocr.jsonl`, `names_seen.json` | pipeline | text read from flyers, every "Title Name" found |
+| `aliases.json` | **you** | names to look for on flyers: `{"title": "Dr.", "name": "…", "match": "regex"}` |
+| `suggestions.json` | pipeline | flyer-based name hints (never auto-confirmed) |
+| `review_data.json` | pipeline | the one file the app loads |
+| `review.json` + `review-backup-YYYY-MM-DD.json` | app | everyone's naming work, merges, hidden, confirmed |
+| `Directory` (Google Sheet) | app | one row per named person |
+
+Machine output and human decisions are separate files, so re-running the pipeline never loses anyone's naming work.
+
+## Setup
+
+### 1. Google Drive for desktop (your PC)
+Install [Google Drive for desktop](https://www.google.com/drive/download/), sign in as **agimusa22**, and create the folder `My Drive/People Directory`. Share that folder with the leaders who will review (Viewer is enough to use the app; the app writes only files it created).
+
+### 2. Pipeline (your PC, Python 3.11+)
+```
+git clone https://github.com/ZhadowValker/ministry-people-directory
+cd ministry-people-directory
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements.txt
+copy config.example.json config.json      (then edit the two paths)
+python -m pipeline models                  (downloads the two face models, ~40 MB)
+```
+For flyer text, install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki) and add `tel.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) to its `tessdata` folder (or point `tessdata_dir` in config.json at a folder holding `eng` and `tel`).
+
+First time only, bring over the earlier local run (keeps all face and person ids):
+```
+python -m pipeline migrate --old "C:/Users/<you>/Downloads/canva pics"
+```
+After that, whenever new photos are added:
+```
+python -m pipeline run        (add --skip-text if Tesseract isn't installed)
+python -m pipeline status
+```
+
+### 3. Google sign-in for the web app (one time, ~10 minutes)
+1. [console.cloud.google.com](https://console.cloud.google.com) → new project **AGIM People**.
+2. APIs & Services → Library → enable **Google Drive API** and **Google Sheets API**.
+3. OAuth consent screen → External → app name "AGIM People Review" → **Testing** → add each leader's Gmail under *Test users*. (Testing mode needs no Google review for up to 100 users; test users see an "unverified app" notice once.)
+4. Credentials → Create credentials → OAuth client ID → **Web application** → Authorised JavaScript origins: `https://zhadowvalker.github.io`.
+5. Put the client id in `web/config.js` → `clientId: '…apps.googleusercontent.com'` and push.
+
+Scopes asked: `drive.readonly` (read the shared folder) and `drive.file` (create and update only the app's own review file and sheet).
+
+### 4. GitHub Pages
+Settings → Pages → Source: **GitHub Actions**. Pushing to `main` deploys `web/` to `https://zhadowvalker.github.io/ministry-people-directory/`. The site itself contains no data; nothing appears until a test user signs in.
+
+## Using the app
+Open the Pages link → Sign in with Google → the app finds `People Directory`, loads people, and fetches face images with your sign-in (no public links).
+- **⚡ Quick name** (Q): one person at a time, Enter to save and go to the next, Ctrl+Enter to also confirm.
+- Drag a card onto another to merge; select faces in a person to split; Ctrl+Z undoes.
+- Changes save to Drive automatically after a couple of seconds (or Ctrl+S). If someone else saved in between, the app merges both by person (most recent edit wins) and tells you.
+- **Directory sheet** writes every named, non-hidden person to the `Directory` Google Sheet in the folder.
+- **Import** loads a `people_review.json` saved from the old local page, so earlier naming work carries over.
+
+## Privacy rules
+- Nothing in this repo, ever: the guard runs in CI (`ci.yml`, `pages.yml`) and locally (`pip install pre-commit && pre-commit install`).
+- No "anyone with the link" sharing on the Drive folder.
+- Children and crowd faces: mark **Hide**. To remove someone completely, add their face ids to `excluded_faces.json` in Drive and re-run the pipeline.
+- Phone, address and testimony come only from the person themselves (details form, next phase) — never from flyers or the web.
+
+## Development
+```
+pip install -r requirements-dev.txt
+python -m pytest -q pipeline/tests      (synthetic data only)
+python scripts/guard_no_data.py
+```
