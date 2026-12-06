@@ -25,8 +25,9 @@ def _lines_from_words(words, min_conf):
 def run(cfg, old_root: str, log=print):
     old = Path(old_root)
     wk = old / "_people_work"
-    if cfg.data.exists() and any(cfg.data.glob("faces.jsonl")):
+    if cfg.path("faces.jsonl").exists():
         raise SystemExit(f"{cfg.data} already has faces.jsonl — migrate only into an empty folder.")
+    # resumable: a previous attempt may have written photos/ and photo_index.json already
     cfg.data.mkdir(parents=True, exist_ok=True)
     (cfg.path("photos")).mkdir(exist_ok=True)
     (cfg.path("faces")).mkdir(exist_ok=True)
@@ -39,10 +40,17 @@ def run(cfg, old_root: str, log=print):
 
     rows = read_jsonl(wk / "faces.jsonl")
     sha_of, index = {}, {}
+    prev = read_json(cfg.path("photo_index.json"), {})
+    prev_by_src = {m["src"]: (sha, m) for sha, m in prev.items()}
     for name in sorted({r["file"] for r in rows}):
         p = locate(name)
         if not p:
             log(f"  missing source photo: {name}")
+            continue
+        if name in prev_by_src and cfg.path("photos", prev_by_src[name][0] + ".jpg").exists():
+            sha, m = prev_by_src[name]
+            sha_of[name] = sha
+            index.setdefault(sha, dict(m))
             continue
         sha = file_sha1(p)
         sha_of[name] = sha
@@ -64,7 +72,7 @@ def run(cfg, old_root: str, log=print):
             continue
         out_rows.append({"id": r["id"], "photo": sha_of[r["file"]], "box": r["box"], "score": r["score"], "emb": r["emb"]})
         src = wk / "faces" / f"{r['id']:05d}.jpg"
-        if src.exists():
+        if src.exists() and not cfg.path("faces", src.name).exists():
             shutil.copy2(src, cfg.path("faces", src.name))
     append_jsonl(cfg.path("faces.jsonl"), out_rows)
     write_json(cfg.path("faces_done.json"), sorted(index))
