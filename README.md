@@ -69,10 +69,20 @@ python -m pipeline status
 4. Credentials → Create credentials → OAuth client ID → **Web application** → Authorised JavaScript origins: `https://zhadowvalker.github.io`.
 5. Put the client id in `web/config.js` → `clientId: '…apps.googleusercontent.com'` and push.
 
-Scopes asked: `drive.readonly` (read the shared folder) and `drive.file` (create and update only the app's own review file and sheet).
+Scopes asked: `drive.readonly` for everyone; admins additionally grant `drive` so they can save `review.json`, backups and the Directory sheet in the shared folder (including files another admin created).
 
 ### 4. GitHub Pages
 Settings → Pages → Source: **GitHub Actions**. Pushing to `main` deploys `web/` to `https://zhadowvalker.github.io/ministry-people-directory/`. The site itself contains no data; nothing appears until a test user signs in.
+
+## Roles: admin and user
+Roles come from how the `People Directory` Drive folder is shared — nothing is listed in this repo:
+
+| Role | Drive sharing | Can do |
+|---|---|---|
+| **Admin** | Editor | name, merge, split, hide, confirm, import, export, write the Directory sheet |
+| **User** | Viewer | search and browse people, see their faces and photos; no editing, saving or export |
+
+Admins see one extra Google prompt ("Continue as admin") so the app may save to the shared folder. Drive itself rejects writes from Viewers, so the read-only mode can't be bypassed by editing the page. Every person who signs in must also be a *test user* of the Google Cloud project while it is in Testing mode.
 
 ## Using the app
 Open the Pages link → Sign in with Google → the app finds `People Directory`, loads people, and fetches face images with your sign-in (no public links).

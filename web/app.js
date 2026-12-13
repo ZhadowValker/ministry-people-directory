@@ -1,6 +1,8 @@
 'use strict';
 /* Review app: the UI from the local review page, with Drive storage (drive.js) underneath. */
-function startApp(__DATA,__REVIEW){
+function startApp(__DATA,__REVIEW,__ROLE){
+const RO=__ROLE!=="admin";
+document.body.classList.toggle("ro",RO);
 const DATA=__DATA;
 const KEY="peopleReview.v1";
 const TITLES=["Pastor","Rev.","Rev. Dr.","Dr.","Ev.","Bro.","Sis.","Mr.","Mrs."];
@@ -23,7 +25,7 @@ function reconcile(o){
   for(const x of DATA.persons)if(!o.persons[x.id]){o.persons[x.id]=blank(x.id,x.faces.slice(),x.cover);o.order.push(x.id)}
   o.order=o.order.filter(id=>o.persons[id]);o.next=Math.max(o.next||0,o.order.length+2);return o}
 function load(){try{const t=localStorage.getItem(KEY);if(t)return reconcile(JSON.parse(t))}catch(e){}return fresh()}
-let pt;function persist(){clearTimeout(pt);pt=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250);PD.scheduleSave(S,m=>{S=reconcile(m);refresh();if(cur&&!live(S.persons[cur]))closeDrawer();else if(cur)renderDrawer();toast("Merged changes saved by someone else")})}
+let pt;function persist(){if(RO)return;clearTimeout(pt);pt=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250);PD.scheduleSave(S,m=>{S=reconcile(m);refresh();if(cur&&!live(S.persons[cur]))closeDrawer();else if(cur)renderDrawer();toast("Merged changes saved by someone else")})}
 function snap(){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()}
 function doUndo(){if(!undo.length)return toast("Nothing to undo");S=JSON.parse(undo.pop());persist();refresh();if(cur&&!live(S.persons[cur]))closeDrawer();else if(cur)renderDrawer();toast("Undone")}
 S=__REVIEW?reconcile(__REVIEW):load();
@@ -38,10 +40,11 @@ function status(p){
   if(p.hidden)return["Hidden","b-hid","hidden"];
   if(p.confirmed)return["Confirmed","b-ok","confirmed"];
   if(p.name)return["Named","b-named","named"];
+  if(RO)return["","","needs"];
   const s=sugg(p);
   if(s){const f=META[p.id].flags||[];if(f.some(x=>x.includes("likely wrong")))return["Likely wrong","b-bad","sugg"];if(f.length)return["Check","b-warn","sugg"];return["Suggestion","b-sug","sugg"]}
   return["Needs name","","needs"]}
-const FILTERS=[["all","All"],["sugg","Flyer suggestion"],["needs","Needs name"],["named","Named"],["confirmed","Confirmed"],["hidden","Hidden"]];
+const FILTERS=RO?[["all","Everyone"],["named","Named"],["confirmed","Confirmed"]]:[["all","All"],["sugg","Flyer suggestion"],["needs","Needs name"],["named","Named"],["confirmed","Confirmed"],["hidden","Hidden"]];
 function inFilter(p,f){const st=status(p)[2];if(f==="all")return !p.hidden;return st===f}
 function matches(p){if(!query)return true;const s=sugg(p);const hay=[p.id,p.title,p.name,p.role,p.branch,p.notes,s?.full].join(" ").toLowerCase();return query.split(/\s+/).every(w=>hay.includes(w))}
 function visible(){
@@ -71,8 +74,8 @@ function renderFilters(){
 
 /* ---------- grid ---------- */
 function cardHTML(p,i){const [t,c]=status(p);const s=sugg(p);
-  const sub=p.name?[p.role,p.branch].filter(Boolean).join(" · ")||p.id:(s&&!p.hidden?"Flyer: "+s.full:p.id);
-  return `<div class="card ${picked.has(p.id)?"picked":""}" draggable="true" data-id="${p.id}" style="--i:${i}" tabindex="0">
+  const sub=p.name?[p.role,p.branch].filter(Boolean).join(" · ")||p.id:(s&&!p.hidden&&!RO?"Flyer: "+s.full:p.id);
+  return `<div class="card ${picked.has(p.id)?"picked":""}" draggable="${RO?"false":"true"}" data-id="${p.id}" style="--i:${i}" tabindex="0">
    <div class="ph"><img loading="lazy" src="${faceSrc(p.cover)}" alt="" onload="this.classList.add('ld')"><span class="count">${nPhotos(p)} 📷</span><span class="pick" data-pick></span>${c?`<span class="badge ${c}">${t}</span>`:""}</div>
    <div class="meta"><div class="nm ${p.name?"":"un"}">${esc(label(p))}</div><div class="sub">${esc(sub)}</div></div></div>`}
 function renderGrid(){const L=visible();$("#grid").innerHTML=L.length?L.map(cardHTML).join(""):`<div class="empty">Nothing here${query?" for “"+esc(query)+"”":""}.</div>`}
@@ -109,6 +112,7 @@ function renderDrawer(dx){const p=S.persons[cur];if(!live(p))return closeDrawer(
    <div style="margin-top:8px;display:flex;gap:6px"><button id="dPhotos">📷 View photos</button></div></div>
    <div class="navbtns"><button id="dPrev" title="Previous (←)">‹</button><button id="dNext" title="Next (→)">›</button><button id="dClose" title="Close (Esc)">✕</button></div>`;
   const b=$("#dbody");
+  if(RO){b.innerHTML=roBody(p);b.scrollTop=0;if(dx){b.style.setProperty("--dx",dx);b.classList.remove("swap");void b.offsetWidth;b.classList.add("swap")}return}
   b.innerHTML=`${s&&!p.confirmed?`<div class="sugg"><div class="lbl">From the flyers</div><div class="t">${esc(s.full)}</div>
      <div class="sub">${Math.round(s.confidence*100)}% match · on ${s.evidence} flyer${s.evidence>1?"s":""}${s.roles?.length?" · "+esc(s.roles.join(", ")):""}</div>
      ${fl.length?`<ul class="flags">${fl.map(f=>`<li>⚠ ${esc(f)}</li>`).join("")}</ul>`:""}
@@ -138,7 +142,10 @@ function drawLB(){const fi=lbList[lbI];const img=$("#lbimg");img.style.animation
 const closeLB=()=>$("#lb").classList.remove("show");
 
 /* ---------- quick-name mode ---------- */
-function openQuick(){qQueue=S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&!p.confirmed&&!p.name).sort((a,b)=>(sugg(b)?1:0)-(sugg(a)?1:0)||nPhotos(b)-nPhotos(a)).map(p=>p.id);
+function roBody(p){const row=(k,v)=>v?`<div class="rorow"><span>${k}</span><b>${esc(v)}</b></div>`:"";
+  return `<div class="sec">${row("Title",p.title)}${row("Name",p.name||"Not named yet")}${row("Role",p.role)}${row("Branch",p.branch)}${row("Notes",p.notes)}${row("Status",p.confirmed?"Confirmed":"")}</div>
+   <div class="sec"><label>Faces · click to see the photo</label><div class="faces">${p.faces.map(f=>`<div class="face ${f===p.cover?"cov":""}" data-roface="${f}"><img loading="lazy" src="${faceSrc(f)}" alt=""></div>`).join("")}</div></div>`}
+function openQuick(){if(RO)return;qQueue=S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&!p.confirmed&&!p.name).sort((a,b)=>(sugg(b)?1:0)-(sugg(a)?1:0)||nPhotos(b)-nPhotos(a)).map(p=>p.id);
   if(!qQueue.length)return toast("Everyone has a name 🎉");qIdx=0;closeDrawer();$("#qm").classList.add("show");drawQuick()}
 function closeQuick(){$("#qm").classList.remove("show");refresh()}
 function drawQuick(){if(qIdx>=qQueue.length){closeQuick();return toast("Quick round finished 🎉")}
@@ -180,11 +187,11 @@ $("#filters").addEventListener("change",e=>{if(e.target.id==="sort"){sort=e.targ
 $("#filters").addEventListener("input",e=>{if(e.target.id==="sz"){document.documentElement.style.setProperty("--cw",e.target.value+"px");try{localStorage.setItem(KEY+".cw",e.target.value)}catch(_){}}});
 let qt;$("#q").addEventListener("input",e=>{clearTimeout(qt);qt=setTimeout(()=>{query=e.target.value.trim().toLowerCase();renderGrid()},120)});
 $("#grid").addEventListener("click",e=>{const card=e.target.closest(".card");if(!card)return;const id=card.dataset.id;
-  if(e.target.closest("[data-pick]")||e.ctrlKey||e.metaKey||(picked.size&&e.shiftKey)){picked.has(id)?picked.delete(id):picked.add(id);card.classList.toggle("picked");renderSel();return}
+  if(!RO&&(e.target.closest("[data-pick]")||e.ctrlKey||e.metaKey||(picked.size&&e.shiftKey))){picked.has(id)?picked.delete(id):picked.add(id);card.classList.toggle("picked");renderSel();return}
   openDrawer(id)});
 $("#grid").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("card"))openDrawer(e.target.dataset.id)});
 let dragId=null;
-$("#grid").addEventListener("dragstart",e=>{const c=e.target.closest(".card");if(!c)return;dragId=c.dataset.id;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragId)});
+$("#grid").addEventListener("dragstart",e=>{if(RO){e.preventDefault();return}const c=e.target.closest(".card");if(!c)return;dragId=c.dataset.id;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragId)});
 $("#grid").addEventListener("dragend",e=>{$$(".dragging,.drop").forEach(x=>x.classList.remove("dragging","drop"));dragId=null});
 $("#grid").addEventListener("dragover",e=>{const c=e.target.closest(".card");if(!c||!dragId||c.dataset.id===dragId)return;e.preventDefault();$$(".drop").forEach(x=>x!==c&&x.classList.remove("drop"));c.classList.add("drop")});
 $("#grid").addEventListener("dragleave",e=>{const c=e.target.closest(".card");if(c&&!c.contains(e.relatedTarget))c.classList.remove("drop")});
@@ -210,6 +217,7 @@ db.addEventListener("click",e=>{const p=S.persons[cur];const t=e.target;
   if(t.id==="fNew")moveFaces(p.id,[...fsel],null);
   if(t.id==="fMove"){const v=$("#fTo").value.trim();const id=(v.match(/Person_\d+/)||[])[0]||S.order.find(i=>live(S.persons[i])&&label(S.persons[i]).toLowerCase()===v.toLowerCase());
     if(!id||!live(S.persons[id])||id===p.id)return toast("Pick a person from the list");moveFaces(p.id,[...fsel],id)}});
+db.addEventListener("click",e=>{const f=e.target.closest("[data-roface]");if(f)openLB(S.persons[cur],+f.dataset.roface)});
 db.addEventListener("dblclick",e=>{const f=e.target.closest("[data-face]");if(f)openLB(S.persons[cur],+f.dataset.face)});
 let editing=null;
 db.addEventListener("focusin",e=>{if(e.target.matches("#fName,#fRole,#fNotes")){snap();editing=e.target.id}});
@@ -228,6 +236,7 @@ $("#bTheme").onclick=()=>{const d=document.documentElement;const t=d.dataset.the
 $("#bHelp").onclick=()=>$("#help").classList.add("show");$("#helpx").onclick=()=>$("#help").classList.remove("show");$("#help").onclick=e=>{if(e.target.id==="help")$("#help").classList.remove("show")};
 document.addEventListener("keydown",e=>{
   const typing=e.target.matches("input,textarea,select");
+  if(RO&&(((e.ctrlKey||e.metaKey)&&/^[sz]$/i.test(e.key))||(!typing&&!e.ctrlKey&&!e.metaKey&&/^[qach]$/i.test(e.key))))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();persist();return PD.saveNow().then(()=>toast("Saved to Drive ✓"))}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!typing){e.preventDefault();return doUndo()}
   if(e.key==="Escape"){if($("#help").classList.contains("show"))return $("#help").classList.remove("show");if($("#lb").classList.contains("show"))return closeLB();if($("#qm").classList.contains("show"))return closeQuick();if(typing)return e.target.blur();if(cur)return closeDrawer();if(picked.size){picked.clear();refresh()}return}

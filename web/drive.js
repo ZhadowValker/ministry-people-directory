@@ -1,14 +1,16 @@
 /* Google sign-in + Drive storage for the review app.
    Reads:  review_data.json, review.json, faces/*.jpg, photos/*.jpg  in the "People Directory" folder.
    Writes: review.json (+ a dated backup per day) and the Directory spreadsheet. Nothing else.
-   Scopes: drive.readonly (read the shared folder) + drive.file (write only files this app created). */
+   Roles come from Drive sharing: folder Viewer = user (read-only, scope drive.readonly);
+   folder Editor = admin (adds scope drive, so saves work on files other admins created). Drive enforces it. */
 'use strict';
 const PD = (() => {
   const C = window.PD_CONFIG || {};
-  const SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+  const READ = 'https://www.googleapis.com/auth/drive.readonly';
+  const WRITE = 'https://www.googleapis.com/auth/drive';  // asked only from admins (folder Editors), on their click
   const API = 'https://www.googleapis.com/drive/v3';
   const UP = 'https://www.googleapis.com/upload/drive/v3';
-  let token = null, tokenExp = 0, client = null, pending = null;
+  let token = null, tokenExp = 0, client = null, pending = null, scope = READ, granted = '', writable = false;
   let folder = null, ids = { faces: new Map(), photos: new Map() }, review = { id: null, version: null };
   const blobs = new Map(), waiting = new Map();
   const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -18,10 +20,10 @@ const PD = (() => {
   function initAuth() {
     if (!C.clientId) throw new Error('No Google client id set in web/config.js');
     client = google.accounts.oauth2.initTokenClient({
-      client_id: C.clientId, scope: SCOPES,
+      client_id: C.clientId, scope: READ,
       callback: (r) => {
         if (r.error) { pending?.reject(new Error(r.error)); pending = null; return; }
-        token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000;
+        token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000; granted = r.scope || '';
         try { sessionStorage.setItem('pd.hint', '1'); } catch (_) {}
         pending?.resolve(token); pending = null;
       },
@@ -31,7 +33,7 @@ const PD = (() => {
     if (token && Date.now() < tokenExp) return Promise.resolve(token);
     return new Promise((resolve, reject) => {
       pending = { resolve, reject };
-      client.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
+      client.requestAccessToken({ prompt: interactive ? 'select_account' : '', scope });
     });
   }
   async function api(url, opt = {}, retry = true) {
@@ -142,7 +144,8 @@ const PD = (() => {
     try { localStorage.setItem(k, '1'); } catch (_) {}
   }
   let saveT = null, saving = null, dirty = null;
-  function scheduleSave(state, onMerged) { dirty = { state, onMerged }; clearTimeout(saveT); saveT = setTimeout(saveNow, 2500); status('Unsaved changes…'); }
+  function scheduleSave(state, onMerged) {
+    if (!writable) return; dirty = { state, onMerged }; clearTimeout(saveT); saveT = setTimeout(saveNow, 2500); status('Unsaved changes…'); }
   async function saveNow() {
     clearTimeout(saveT);
     if (!dirty) return;
@@ -186,6 +189,8 @@ const PD = (() => {
     await getToken(interactive);
     status('Finding the People Directory folder…');
     folder = await findFolder();
+    const caps = (await (await api(`${API}/files/${folder.id}?fields=capabilities(canAddChildren,canEdit)&supportsAllDrives=true`)).json()).capabilities || {};
+    const canEdit = !!(caps.canAddChildren && caps.canEdit);
     try { localStorage.setItem('pd.folder', folder.id); } catch (_) {}
     const me = await (await api(`${API}/about?fields=user(displayName,emailAddress)`)).json();
     status('Loading people…');
@@ -197,8 +202,14 @@ const PD = (() => {
     if (rf) { state = await getJSON(rf.id); review = { id: rf.id, version: rf.version }; }
     watch(document.body);
     status('Loaded from Drive');
-    return { data, state, user: me.user, folder };
+    return { data, state, user: me.user, folder, canEdit, hasWrite: granted.split(' ').includes(WRITE) };
   }
+  // Admins: one extra consent so the app can save. Must run from a click.
+  function enableEditing() {
+    scope = READ + ' ' + WRITE; token = null;
+    return getToken(true).then(() => { writable = granted.split(' ').includes(WRITE); if (!writable) throw new Error('Editing permission was not granted.'); });
+  }
+  const setWritable = (v) => { writable = !!v && granted.split(' ').includes(WRITE); return writable; };
   const signOut = () => { if (token) google.accounts.oauth2.revoke(token, () => location.reload()); else location.reload(); };
-  return { initAuth, start, src, scheduleSave, saveNow, exportSheet, signOut, status };
+  return { initAuth, start, src, scheduleSave, saveNow, exportSheet, signOut, status, enableEditing, setWritable };
 })();
