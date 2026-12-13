@@ -2,7 +2,7 @@
 
 Finds the people in AGIM's ministry photos, groups each person's faces, suggests names from flyer text, and gives leaders a review app to confirm names and build a directory.
 
-**This repository holds code only.** Every photo, face, name, phone number and testimony lives in the AGIM Google Drive (agimusa22), in a folder called `People Directory`. A guard in CI and in pre-commit refuses images, JSON data, CSV and spreadsheets, so data can't be committed by accident.
+**This repository holds code only.** Every photo, face, name, phone number and testimony lives in the AGIM Google Drive, in a folder called `People Directory`. A guard in CI and in pre-commit refuses images, JSON data, CSV and spreadsheets, so data can't be committed by accident.
 
 ```
 GitHub (this repo) ── pipeline code ──▶ your PC ──writes──▶ Google Drive "People Directory"
@@ -39,7 +39,7 @@ Machine output and human decisions are separate files, so re-running the pipelin
 ## Setup
 
 ### 1. Google Drive for desktop (your PC)
-Install [Google Drive for desktop](https://www.google.com/drive/download/), sign in as **agimusa22**, and create the folder `My Drive/People Directory`. Share that folder with the leaders who will review (Viewer is enough to use the app; the app writes only files it created).
+Install [Google Drive for desktop](https://www.google.com/drive/download/), sign in with the **AGIM ministry Google account**, and create the folder `My Drive/People Directory`. Share that folder with the leaders who will review (Viewer is enough to use the app; the app writes only files it created).
 
 ### 2. Pipeline (your PC, Python 3.11+)
 ```
