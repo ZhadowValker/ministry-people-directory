@@ -4,6 +4,7 @@
   status     what is in the data folder
   models     download the two face models into models/
   migrate    one-off import of the first local run  (--old "<canva pics folder>")
+  cloud      scan the Drive Inbox (used by GitHub Actions; needs PD_* secrets)
 """
 import argparse
 import sys
@@ -15,11 +16,14 @@ from .store import read_json, read_jsonl
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pipeline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "status", "models", "migrate"])
+    ap.add_argument("command", choices=["run", "status", "models", "migrate", "cloud"])
     ap.add_argument("--config", help="path to config.json (default: repo root)")
     ap.add_argument("--old", help="for migrate: the local 'canva pics' folder")
     ap.add_argument("--skip-text", action="store_true", help="run: skip OCR (step 4)")
     a = ap.parse_args(argv)
+    if a.command == "cloud":
+        from . import cloud
+        return cloud.main()
     cfg = config.load(a.config)
     t0 = time.time()
     if a.command == "models":

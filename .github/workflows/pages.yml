@@ -1,4 +1,5 @@
 name: pages
+# Continuous deployment of the web app: only after ci passes.
 on:
   push:
     branches: [main]
@@ -10,12 +11,14 @@ permissions:
   id-token: write
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/guard_no_data.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with: { path: web }

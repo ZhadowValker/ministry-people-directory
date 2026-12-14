@@ -34,11 +34,12 @@ def bitdist(a: int, b: int) -> int:
     return bin(a ^ b).count("1")
 
 
-def find_dupes(index: dict, max_bits: int) -> dict:
+def find_dupes(index: dict, max_bits: int, prefer=frozenset()) -> dict:
     """Return {sha: keeper_sha} for every photo that duplicates a better copy.
     Exact duplicates share a sha already; near duplicates match on both hashes and aspect ratio.
-    The keeper is the largest image; ties go to the shorter, plainer filename."""
-    items = sorted(index.items(), key=lambda kv: (-(kv[1]["w"] * kv[1]["h"]), "(" in kv[1]["src"], len(kv[1]["src"])))
+    The keeper is a photo already processed (prefer) if there is one, else the largest image;
+    ties go to the shorter, plainer filename. Keeping old keepers keeps face ids, and so names, stable."""
+    items = sorted(index.items(), key=lambda kv: (kv[0] not in prefer, -(kv[1]["w"] * kv[1]["h"]), "(" in kv[1]["src"], len(kv[1]["src"])))
     keepers, out = [], {}
     for sha, m in items:
         for k in keepers:
@@ -55,6 +56,7 @@ def find_dupes(index: dict, max_bits: int) -> dict:
 def run(cfg, log=print):
     idx_path = cfg.path("photo_index.json")
     index = read_json(idx_path, {})
+    before = {sha for sha, m in index.items() if not m.get("dupe_of")}
     known_src = {m["src"]: sha for sha, m in index.items()}
     photos_dir = cfg.path("photos")
     photos_dir.mkdir(parents=True, exist_ok=True)
@@ -78,7 +80,7 @@ def run(cfg, log=print):
         new += 1
     for sha in index:
         index[sha]["dupe_of"] = None
-    for sha, keeper in find_dupes(index, cfg.dupe_bits).items():
+    for sha, keeper in find_dupes(index, cfg.dupe_bits, before).items():
         index[sha]["dupe_of"] = keeper
     write_json(idx_path, index)
     d = sum(1 for m in index.values() if m["dupe_of"])

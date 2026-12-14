@@ -38,6 +38,7 @@ def run(cfg, index, people, log=print):
         return
     done = {r["photo"] for r in read_jsonl(cfg.path("ocr.jsonl"))}
     want = sorted({sha for p in people for sha in p["photos"]} - done)
+    want = [sha for sha in want if cfg.path("photos", f"{sha}.jpg").exists()]  # cloud runs only hold new photos
     env = dict(os.environ, OMP_THREAD_LIMIT="1")
     if cfg.tessdata_dir:
         env["TESSDATA_PREFIX"] = cfg.tessdata_dir

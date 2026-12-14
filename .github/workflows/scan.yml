@@ -1,0 +1,55 @@
+name: scan
+# Cloud scan of the Drive Inbox: nightly at 02:00 India time, or on demand (Actions → scan → Run workflow).
+# Runs only after ci passes. Needs repo secrets PD_CLIENT_ID, PD_CLIENT_SECRET, PD_REFRESH_TOKEN
+# and (optional) repo variable PD_FOLDER_ID. Logs print counts only.
+on:
+  schedule:
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild the app data even if the Inbox is empty"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: { group: scan, cancel-in-progress: false }
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  scan:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PD_CLIENT_ID: ${{ secrets.PD_CLIENT_ID }}
+      PD_CLIENT_SECRET: ${{ secrets.PD_CLIENT_SECRET }}
+      PD_REFRESH_TOKEN: ${{ secrets.PD_REFRESH_TOKEN }}
+      PD_FOLDER_ID: ${{ vars.PD_FOLDER_ID }}
+      PD_FORCE: ${{ inputs.force && '1' || '' }}
+    steps:
+      - name: secrets present?
+        id: ok
+        run: |
+          if [ -z "$PD_REFRESH_TOKEN" ] || [ -z "$PD_CLIENT_ID" ] || [ -z "$PD_CLIENT_SECRET" ]; then
+            echo "Drive secrets are not set yet — skipping the scan (see README → Cloud scan)."; echo "go=0" >> "$GITHUB_OUTPUT"
+          else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go == '1'
+      - uses: actions/setup-python@v5
+        if: steps.ok.outputs.go == '1'
+        with: { python-version: "3.11", cache: pip }
+      - name: install
+        if: steps.ok.outputs.go == '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-tel > /dev/null
+          pip install -q -r requirements.txt
+      - uses: actions/cache@v4
+        if: steps.ok.outputs.go == '1'
+        with: { path: models, key: face-models-yunet2023-sface2021 }
+      - name: face models
+        if: steps.ok.outputs.go == '1'
+        run: python -m pipeline models
+      - name: scan Drive inbox
+        if: steps.ok.outputs.go == '1'
+        run: python -m pipeline cloud

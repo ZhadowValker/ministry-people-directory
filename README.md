@@ -97,6 +97,20 @@ Open the Pages link → Sign in with Google → the app finds `People Directory`
 - **＋ Add person** (admins): choose or drop a photo, click the face to frame it, type title, name, role and branch. The face and photo are saved into the Drive folder (`faces/`, `photos/`) and the person is listed under `manual` in `review.json`, so pipeline re-runs never remove them.
 - **Import** loads a `people_review.json` saved from the old local page, so earlier naming work carries over.
 
+## Cloud scan (no PC needed)
+New photos go into **`People Directory/Inbox`** in Drive — from the Drive app on a phone or any browser. GitHub Actions (`scan.yml`) runs every night at 02:00 India time, or on demand (**Actions → scan → Run workflow**). It runs only after `ci` passes, downloads just the new photos and the small state files, runs the same pipeline steps, uploads new face crops / photos / JSON back to Drive, and moves the photos to `Inbox/Processed`. Its logs show counts only.
+
+CI/CD at a glance: **ci** (data guard + tests) on every push and PR → **pages** deploys `web/` only after ci passes → **scan** runs nightly/on demand only after ci passes.
+
+**One-time setup (do these yourself — they involve secrets):**
+1. Google Cloud console, project *AGIM People* → Google Auth Platform → **Audience → Publish app** (status *In production*, unverified is fine for under 100 users). In Testing mode Google expires the scan's token every 7 days.
+2. **Clients → Create client → Web application**, name *Scanner*, Authorized redirect URI `https://developers.google.com/oauthplayground` → Create. Copy the **Client ID** and **Client secret** (the secret is shown only once).
+3. Open [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) → ⚙ → tick *Use your own OAuth credentials* → paste both. In Step 1 type the scope `https://www.googleapis.com/auth/drive` → **Authorize APIs** → sign in with the **AGIM ministry account** that owns the folder → allow (on the "unverified" screen: Advanced → continue). Step 2 → **Exchange authorization code for tokens** → copy the **Refresh token**.
+4. GitHub → this repo → Settings → Secrets and variables → Actions → **New repository secret**: `PD_CLIENT_ID`, `PD_CLIENT_SECRET`, `PD_REFRESH_TOKEN`. Optional **variable** `PD_FOLDER_ID` = the id at the end of the folder's Drive URL.
+5. Actions → **scan** → Run workflow. Until the secrets exist, the job just says "skipping".
+
+GitHub pauses scheduled workflows in a repo with no activity for 60 days; re-enable with one click on the Actions page.
+
 ## Privacy rules
 - Nothing in this repo, ever: the guard runs in CI (`ci.yml`, `pages.yml`) and locally (`pip install pre-commit && pre-commit install`).
 - No "anyone with the link" sharing on the Drive folder.
