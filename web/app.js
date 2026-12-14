@@ -14,6 +14,8 @@ const faceSrc=id=>PD.src("f",String(id).padStart(5,"0")+".jpg");
 const photoSrc=fi=>PD.src("p",DATA.files[fi]+".jpg");
 const META={};for(const x of DATA.persons)META[x.id]=x;
 const VALID=new Set(Object.keys(DATA.face_file));
+/* people added by hand: their face/photo files live in Drive and are listed in review.json "manual" */
+function registerManual(o){for(const [fid,ph] of Object.entries((o&&o.manual)||{})){if(!(fid in DATA.face_file)){DATA.face_file[fid]=DATA.files.push(ph)-1;VALID.add(fid)}}}
 let S,cur=null,filter="all",sort="photos",query="",picked=new Set(),fsel=new Set(),lastFace=null,undo=[],qQueue=[],qIdx=0;
 
 /* ---------- state ---------- */
@@ -21,6 +23,7 @@ function blank(id,faces,cover){return{id,faces,cover,title:"",name:"",role:"",br
 function fresh(){const p={};for(const x of DATA.persons)p[x.id]=blank(x.id,x.faces.slice(),x.cover);return{v:1,persons:p,order:DATA.persons.map(x=>x.id),next:DATA.persons.length+2,saved:null}}
 function reconcile(o){
   if(!o||!o.persons)return fresh();
+  registerManual(o);o.manual=o.manual||{};
   for(const id in o.persons){const p=o.persons[id];p.faces=(p.faces||[]).filter(f=>VALID.has(String(f)));if(!p.faces.includes(p.cover))p.cover=p.faces[0]}
   for(const x of DATA.persons)if(!o.persons[x.id]){o.persons[x.id]=blank(x.id,x.faces.slice(),x.cover);o.order.push(x.id)}
   o.order=o.order.filter(id=>o.persons[id]);o.next=Math.max(o.next||0,o.order.length+2);return o}
@@ -145,6 +148,50 @@ const closeLB=()=>$("#lb").classList.remove("show");
 function roBody(p){const row=(k,v)=>v?`<div class="rorow"><span>${k}</span><b>${esc(v)}</b></div>`:"";
   return `<div class="sec">${row("Title",p.title)}${row("Name",p.name||"Not named yet")}${row("Role",p.role)}${row("Branch",p.branch)}${row("Notes",p.notes)}${row("Status",p.confirmed?"Confirmed":"")}</div>
    <div class="sec"><label>Faces · click to see the photo</label><div class="faces">${p.faces.map(f=>`<div class="face ${f===p.cover?"cov":""}" data-roface="${f}"><img loading="lazy" src="${faceSrc(f)}" alt=""></div>`).join("")}</div></div>`}
+/* ---------- add a person by hand (admins) ---------- */
+let addImg=null,addPt=null;
+function openAdd(){if(RO)return;closeDrawer();addImg=null;addPt=null;
+  let m=$("#addm");if(!m){m=document.createElement("div");m.id="addm";m.className="addm";document.body.appendChild(m)}
+  m.innerHTML=`<form class="addbox" id="addForm" autocomplete="off"><h2>Add a person</h2>
+   <label class="drop" id="addDrop"><input type="file" id="addFile" accept="image/*" hidden><span id="addHint">Choose a photo, or drop it here</span><canvas id="addCv" hidden></canvas></label>
+   <div class="addrow" id="addZoomRow" hidden><span class="sub">Click the face to centre it</span><label class="size">Frame <input type="range" id="addZoom" min="10" max="100" value="40"></label></div>
+   <div class="sec"><label>Title</label><div class="chips" id="addTitles">${TITLES.map(x=>`<span class="chip" data-at="${x}">${x}</span>`).join("")}</div></div>
+   <div class="sec"><label for="addName">Name</label><input class="inp big" id="addName" list="dlNames" placeholder="Full name" required></div>
+   <div class="sec"><label for="addRole">Role / designation</label><input class="inp" id="addRole" placeholder="e.g. Worship leader"></div>
+   <div class="sec"><label>Ministry branch</label><div class="seg" id="addBranch">${BRANCHES.map(x=>`<button type="button" data-ab="${x}">${x}</button>`).join("")}</div></div>
+   <div class="sec"><label for="addNotes">Notes</label><textarea class="inp" id="addNotes" placeholder="Church, place, family…"></textarea></div>
+   <div class="acts"><button type="button" id="addCancel">Cancel</button><button class="pri" type="submit" id="addSave">Add person</button></div>
+   <p class="sub" id="addMsg"></p></form>`;
+  m.classList.add("show");
+  const f=$("#addFile"),cv=$("#addCv"),drop=$("#addDrop");
+  const take=file=>{if(!file||!file.type.startsWith("image/"))return;const img=new Image();img.onload=()=>{addImg=img;addPt=[img.width/2,img.height*.35];$("#addHint").hidden=true;cv.hidden=false;$("#addZoomRow").hidden=false;drawAdd();$("#addName").focus()};img.src=URL.createObjectURL(file)};
+  f.onchange=()=>take(f.files[0]);
+  drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("over")});drop.addEventListener("dragleave",()=>drop.classList.remove("over"));
+  drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("over");take(e.dataTransfer.files[0])});
+  cv.addEventListener("click",e=>{e.preventDefault();const r=cv.getBoundingClientRect();addPt=[(e.clientX-r.left)/r.width*addImg.width,(e.clientY-r.top)/r.height*addImg.height];drawAdd()});
+  $("#addZoom").oninput=drawAdd;
+  m.querySelector("#addTitles").onclick=e=>{const c=e.target.closest("[data-at]");if(!c)return;const on=c.classList.contains("on");m.querySelectorAll("[data-at]").forEach(x=>x.classList.remove("on"));if(!on)c.classList.add("on")};
+  m.querySelector("#addBranch").onclick=e=>{const c=e.target.closest("[data-ab]");if(!c)return;const on=c.classList.contains("on");m.querySelectorAll("[data-ab]").forEach(x=>x.classList.remove("on"));if(!on)c.classList.add("on")};
+  $("#addCancel").onclick=closeAdd;m.onclick=e=>{if(e.target===m)closeAdd()};
+  $("#addForm").onsubmit=saveAdd}
+function closeAdd(){$("#addm")?.classList.remove("show")}
+function cropBox(){const s=Math.max(40,Math.min(addImg.width,addImg.height)*$("#addZoom").value/100);let x=addPt[0]-s/2,y=addPt[1]-s/2;x=Math.max(0,Math.min(addImg.width-s,x));y=Math.max(0,Math.min(addImg.height-s,y));return[x,y,s]}
+function drawAdd(){const cv=$("#addCv");const W=Math.min(520,addImg.width),H=Math.round(addImg.height*W/addImg.width);cv.width=W;cv.height=H;const g=cv.getContext("2d"),k=W/addImg.width;
+  g.drawImage(addImg,0,0,W,H);const [x,y,s]=cropBox();g.fillStyle="rgba(0,0,0,.45)";g.beginPath();g.rect(0,0,W,H);g.rect(x*k+s*k,y*k,-s*k,s*k);g.fill("evenodd");g.strokeStyle="#fff";g.lineWidth=2;g.strokeRect(x*k,y*k,s*k,s*k)}
+const toJpeg=(img,sx,sy,sw,sh,w,h,q)=>new Promise(res=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,w,h);c.toBlob(res,"image/jpeg",q)});
+async function saveAdd(e){e.preventDefault();const msg=$("#addMsg"),btn=$("#addSave");
+  const name=$("#addName").value.trim();if(!addImg){msg.textContent="Choose a photo first.";return}if(!name){msg.textContent="Type a name.";return}
+  btn.disabled=true;btn.textContent="Uploading…";msg.textContent="";
+  try{const stamp=Date.now(),fid=String(1e9+stamp%1e9),ph="m-"+stamp.toString(36);
+    const [x,y,s]=cropBox();const face=await toJpeg(addImg,x,y,s,s,224,224,.88);
+    const sc=Math.min(1,1600/Math.max(addImg.width,addImg.height));const photo=await toJpeg(addImg,0,0,addImg.width,addImg.height,Math.round(addImg.width*sc),Math.round(addImg.height*sc),.85);
+    await PD.uploadImage("faces",fid+".jpg",face);await PD.uploadImage("photos",ph+".jpg",photo);
+    snap();S.manual=S.manual||{};S.manual[fid]=ph;registerManual(S);
+    const id="Person_M"+stamp.toString(36).toUpperCase(),p=blank(id,[+fid],+fid);
+    p.title=$("#addTitles .on")?.dataset.at||"";p.name=name;p.role=$("#addRole").value.trim();p.branch=$("#addBranch .on")?.dataset.ab||"";p.notes=$("#addNotes").value.trim();
+    S.persons[id]=p;S.order.unshift(id);touch(p);closeAdd();refresh();PD.saveNow();toast(`Added ${full(p)}`);openDrawer(id)}
+  catch(err){console.error(err);msg.textContent="Couldn't add: "+err.message}
+  finally{btn.disabled=false;btn.textContent="Add person"}}
 function openQuick(){if(RO)return;qQueue=S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&!p.confirmed&&!p.name).sort((a,b)=>(sugg(b)?1:0)-(sugg(a)?1:0)||nPhotos(b)-nPhotos(a)).map(p=>p.id);
   if(!qQueue.length)return toast("Everyone has a name 🎉");qIdx=0;closeDrawer();$("#qm").classList.add("show");drawQuick()}
 function closeQuick(){$("#qm").classList.remove("show");refresh()}
@@ -230,7 +277,7 @@ $("#qm").addEventListener("click",e=>{const t=e.target;if(t.id==="qX")closeQuick
   const tc=t.closest("[data-t]");if(tc){const on=tc.classList.contains("on");$$("#qTitles .chip").forEach(c=>c.classList.remove("on"));if(!on)tc.classList.add("on");$("#qName").focus()}
   if(t.id==="qHero"||t.dataset.qf)openLB(S.persons[qQueue[qIdx]],t.dataset.qf?+t.dataset.qf:null)});
 $("#qm").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("#lb").classList.contains("show")){e.preventDefault();quickSave(e.ctrlKey||e.metaKey)}});
-$("#bQuick").onclick=openQuick;$("#bSave").onclick=()=>{persist();PD.saveNow().then(()=>toast("Saved to Drive ✓"))};$("#bBackup").onclick=saveFile;$("#bSheet").onclick=exportDirectory;$("#bOut").onclick=PD.signOut;$("#bCsv").onclick=exportCSV;$("#bLoad").onclick=()=>$("#file").click();
+$("#bQuick").onclick=openQuick;$("#bAdd").onclick=openAdd;$("#bSave").onclick=()=>{persist();PD.saveNow().then(()=>toast("Saved to Drive ✓"))};$("#bBackup").onclick=saveFile;$("#bSheet").onclick=exportDirectory;$("#bOut").onclick=PD.signOut;$("#bCsv").onclick=exportCSV;$("#bLoad").onclick=()=>$("#file").click();
 $("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());snap();S=reconcile(o);persist();refresh();closeDrawer();toast("Loaded "+f.name,"Undo",doUndo)}catch(err){toast("Couldn't read that file")}e.target.value=""};
 $("#bTheme").onclick=()=>{const d=document.documentElement;const t=d.dataset.theme==="dark"?"light":"dark";d.dataset.theme=t;try{localStorage.setItem(KEY+".theme",t)}catch(_){}};
 $("#bHelp").onclick=()=>$("#help").classList.add("show");$("#helpx").onclick=()=>$("#help").classList.remove("show");$("#help").onclick=e=>{if(e.target.id==="help")$("#help").classList.remove("show")};
@@ -239,6 +286,8 @@ document.addEventListener("keydown",e=>{
   if(RO&&(((e.ctrlKey||e.metaKey)&&/^[sz]$/i.test(e.key))||(!typing&&!e.ctrlKey&&!e.metaKey&&/^[qach]$/i.test(e.key))))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();persist();return PD.saveNow().then(()=>toast("Saved to Drive ✓"))}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!typing){e.preventDefault();return doUndo()}
+  if(e.key==="Escape"&&$("#addm")?.classList.contains("show")){if(typing)e.target.blur();return closeAdd()}
+  if($("#addm")?.classList.contains("show"))return;
   if(e.key==="Escape"){if($("#help").classList.contains("show"))return $("#help").classList.remove("show");if($("#lb").classList.contains("show"))return closeLB();if($("#qm").classList.contains("show"))return closeQuick();if(typing)return e.target.blur();if(cur)return closeDrawer();if(picked.size){picked.clear();refresh()}return}
   if($("#lb").classList.contains("show")){if(e.key==="ArrowLeft")$("#lbp").click();if(e.key==="ArrowRight")$("#lbn").click();return}
   if(typing||$("#qm").classList.contains("show"))return;

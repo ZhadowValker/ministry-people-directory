@@ -174,7 +174,13 @@ textarea.inp{min-height:64px;resize:vertical}
 <style>.gate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--bg);padding:20px}.gbox{max-width:420px;text-align:center}.gbox p{color:var(--mute)}.gbox .pri{font-size:16px;padding:12px 22px;margin:8px 0}.gmsg{color:var(--bad)!important;min-height:1.4em}.gfine{font-size:12px}img.missing{filter:grayscale(1);opacity:.3}
 .gpw{display:block;width:100%;max-width:280px;margin:6px auto 10px;padding:11px 12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.gpw:focus{outline:2px solid var(--acc)}#gView{margin-top:8px}
 .role{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}.role.admin{background:var(--acc);color:#fff}.role.viewer{background:var(--line);color:var(--ink)}
-body.ro #bQuick,body.ro #bSave,body.ro #bSheet,body.ro #bLoad,body.ro #bBackup,body.ro #bCsv,body.ro .pick,body.ro .selbar{display:none!important}
+body.ro #bAdd,body.ro #bQuick,body.ro #bSave,body.ro #bSheet,body.ro #bLoad,body.ro #bBackup,body.ro #bCsv,body.ro .pick,body.ro .selbar{display:none!important}
+header button{white-space:nowrap}header{flex-wrap:wrap}
+.addm{position:fixed;inset:0;z-index:55;background:rgba(10,8,20,.45);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:4vh 14px}
+.addm.show{display:flex;animation:fade .2s}.addbox{background:var(--panel);border-radius:18px;padding:20px 22px;width:min(560px,100%);box-shadow:var(--shadow)}
+.addbox h2{margin:0 0 12px;font-size:20px}.drop{display:grid;place-items:center;min-height:150px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;margin-bottom:10px;color:var(--mute);text-align:center;padding:8px}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}.drop canvas{max-width:100%;border-radius:10px;cursor:crosshair}
+.addrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.addbox .acts{display:flex;gap:8px;justify-content:flex-end}
 .rorow{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.rorow span{color:var(--mute);font-size:13px}.rorow b{font-weight:500}</style>
 
 <header>
@@ -183,6 +189,7 @@ body.ro #bQuick,body.ro #bSave,body.ro #bSheet,body.ro #bLoad,body.ro #bBackup,b
   <div class="spacer"></div>
   <div class="ring" title="Confirmed people"><svg width="40" height="40"><circle class="bgc" cx="20" cy="20" r="16"/><circle class="fg" id="ringfg" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><b id="ringpct">0%</b></div>
   <div class="progress-txt"><b id="ptxt">0 confirmed</b><br><span id="ptxt2"></span></div>
+  <button id="bAdd" title="Add a person with a photo">＋ Add person</button>
   <button class="pri" id="bQuick" title="Name people one by one (Q)">⚡ Quick name</button>
   <span class="role" id="pdRole"></span>
   <span class="progress-txt" id="pdStatus"></span>

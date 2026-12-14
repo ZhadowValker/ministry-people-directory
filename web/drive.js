@@ -12,7 +12,7 @@ const PD = (() => {
   const UP = 'https://www.googleapis.com/upload/drive/v3';
   let token = null, tokenExp = 0, client = null, pending = null, scope = READ, granted = '', writable = false;
   let folder = null, ids = { faces: new Map(), photos: new Map() }, review = { id: null, version: null };
-  const blobs = new Map(), waiting = new Map();
+  const blobs = new Map(), waiting = new Map(), subIds = {};
   const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const status = (t) => { const el = document.getElementById('pdStatus'); if (el) el.textContent = t; };
 
@@ -66,6 +66,7 @@ const PD = (() => {
     const sub = await list(`'${folder.id}' in parents and name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
     const m = new Map();
     if (!sub.length) return m;
+    subIds[name] = sub[0].id;
     for (const f of await list(`'${sub[0].id}' in parents and trashed=false`, 'files(id,name)')) m.set(f.name, f.id);
     return m;
   }
@@ -120,6 +121,7 @@ const PD = (() => {
     out.order = [...new Set([...(remote.order || []), ...(local.order || [])])].filter((id) => out.persons[id]);
     out.next = Math.max(local.next || 0, remote.next || 0);
     out.sheetId = local.sheetId || remote.sheetId || null;
+    out.manual = { ...(remote.manual || {}), ...(local.manual || {}) };
     return out;
   }
   async function upload(state) {
@@ -204,6 +206,23 @@ const PD = (() => {
     status('Loaded from Drive');
     return { data, state, user: me.user, folder, canEdit, hasWrite: granted.split(' ').includes(WRITE) };
   }
+  /* ---------- admin: upload a picture into faces/ or photos/ ---------- */
+  async function uploadImage(sub, name, blob) {
+    if (!writable) throw new Error('Only admins can add people.');
+    if (!subIds[sub]) {
+      const r = await api(`${API}/files?fields=id&supportsAllDrives=true`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: sub, parents: [folder.id], mimeType: 'application/vnd.google-apps.folder' }) });
+      subIds[sub] = (await r.json()).id;
+    }
+    const fd = new FormData();
+    fd.append('metadata', new Blob([JSON.stringify({ name, parents: [subIds[sub]], mimeType: 'image/jpeg' })], { type: 'application/json' }));
+    fd.append('file', blob);
+    const f = await (await api(`${UP}/files?uploadType=multipart&fields=id&supportsAllDrives=true`, { method: 'POST', body: fd })).json();
+    (sub === 'faces' ? ids.faces : ids.photos).set(name, f.id);
+    blobs.set((sub === 'faces' ? 'f:' : 'p:') + name, URL.createObjectURL(blob));
+    return f.id;
+  }
+
   // Admins: one extra consent so the app can save. Must run from a click.
   function enableEditing() {
     scope = READ + ' ' + WRITE; token = null;
@@ -211,5 +230,5 @@ const PD = (() => {
   }
   const setWritable = (v) => { writable = !!v && granted.split(' ').includes(WRITE); return writable; };
   const signOut = () => { if (token) google.accounts.oauth2.revoke(token, () => location.reload()); else location.reload(); };
-  return { initAuth, start, src, scheduleSave, saveNow, exportSheet, signOut, status, enableEditing, setWritable };
+  return { initAuth, start, src, scheduleSave, saveNow, exportSheet, signOut, status, enableEditing, setWritable, uploadImage };
 })();

@@ -90,6 +90,7 @@ Open the Pages link → Sign in with Google → the app finds `People Directory`
 - Drag a card onto another to merge; select faces in a person to split; Ctrl+Z undoes.
 - Changes save to Drive automatically after a couple of seconds (or Ctrl+S). If someone else saved in between, the app merges both by person (most recent edit wins) and tells you.
 - **Directory sheet** writes every named, non-hidden person to the `Directory` Google Sheet in the folder.
+- **＋ Add person** (admins): choose or drop a photo, click the face to frame it, type title, name, role and branch. The face and photo are saved into the Drive folder (`faces/`, `photos/`) and the person is listed under `manual` in `review.json`, so pipeline re-runs never remove them.
 - **Import** loads a `people_review.json` saved from the old local page, so earlier naming work carries over.
 
 ## Privacy rules
