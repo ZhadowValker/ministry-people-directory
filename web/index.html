@@ -164,11 +164,15 @@ textarea.inp{min-height:64px;resize:vertical}
   <div class="brand" style="justify-content:center;font-size:20px"><i></i>People Review</div>
   <p>Photos and details are kept in the AGIM Google Drive. Sign in with a Google account that the <b>People Directory</b> folder is shared with.</p>
   <button class="pri" id="gIn">Sign in with Google</button>
-  <div id="gAdmin" hidden><p id="gWho"></p><button class="pri" id="gEdit">Continue as admin</button> <button id="gView">View only</button><p class="gfine">Admin asks Google once more for permission to save changes to the shared folder.</p></div>
+  <div id="gAdmin" hidden><p id="gWho"></p>
+    <form id="gPwForm" autocomplete="off"><input type="password" id="gPw" class="gpw" placeholder="Admin password" aria-label="Admin password" autocomplete="current-password">
+    <button class="pri" id="gEdit" type="submit">Continue as admin</button></form>
+    <button id="gView" type="button">View only</button><p class="gfine">Admin asks Google once more for permission to save changes to the shared folder.</p></div>
   <p class="gmsg" id="gMsg"></p>
   <p class="gfine">This page stores nothing itself. It reads the shared folder and saves only its own review file and Directory sheet there.</p>
 </div></div>
 <style>.gate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--bg);padding:20px}.gbox{max-width:420px;text-align:center}.gbox p{color:var(--mute)}.gbox .pri{font-size:16px;padding:12px 22px;margin:8px 0}.gmsg{color:var(--bad)!important;min-height:1.4em}.gfine{font-size:12px}img.missing{filter:grayscale(1);opacity:.3}
+.gpw{display:block;width:100%;max-width:280px;margin:6px auto 10px;padding:11px 12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.gpw:focus{outline:2px solid var(--acc)}#gView{margin-top:8px}
 .role{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}.role.admin{background:var(--acc);color:#fff}.role.viewer{background:var(--line);color:var(--ink)}
 body.ro #bQuick,body.ro #bSave,body.ro #bSheet,body.ro #bLoad,body.ro #bBackup,body.ro #bCsv,body.ro .pick,body.ro .selbar{display:none!important}
 .rorow{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.rorow span{color:var(--mute);font-size:13px}.rorow b{font-weight:500}</style>
@@ -237,12 +241,26 @@ $g('gIn').onclick=async()=>{
   try{
     R0=await PD.start(true);
     if(!R0.canEdit)return launch('viewer');
-    if(R0.hasWrite){PD.setWritable(true);return launch('admin')}
     b.style.display='none';$g('gAdmin').hidden=false;
-    $g('gWho').textContent='Signed in as '+((R0.user&&R0.user.emailAddress)||'')+'. You can edit this directory.';
+    $g('gWho').textContent='Signed in as '+((R0.user&&R0.user.emailAddress)||'')+'. Enter the admin password to edit, or continue view-only.';setTimeout(()=>$g('gPw').focus(),50);
   }catch(e){console.error(e);m.textContent=e.message;b.disabled=false;b.textContent='Sign in with Google'}};
-$g('gEdit').onclick=async()=>{const m=$g('gMsg');m.textContent='';
-  try{await PD.enableEditing();launch('admin')}catch(e){m.textContent=e.message+' You can still continue in view-only mode.'}};
+async function pwOk(pw){
+  const c=(window.PD_CONFIG||{}).adminPassword;if(!c)return true;
+  const b64=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(c.salt),iterations:c.iterations},key,256));
+  const want=b64(c.hash);let d=bits.length^want.length;for(let i=0;i<bits.length;i++)d|=bits[i]^want[i];return d===0}
+let tries=0;
+$g('gPwForm').onsubmit=async(e)=>{e.preventDefault();const m=$g('gMsg'),b=$g('gEdit');m.textContent='';
+  if(tries>=5){m.textContent='Too many wrong passwords. Reload the page to try again.';return}
+  b.disabled=true;b.textContent='Checking…';
+  try{
+    if(!(await pwOk($g('gPw').value))){tries++;await new Promise(r=>setTimeout(r,600*tries));m.textContent='Wrong password.'+(tries>=5?' Reload to try again.':'');$g('gPw').select();return}
+    $g('gPw').value='';
+    if(!R0.hasWrite)await PD.enableEditing();else PD.setWritable(true);
+    launch('admin')
+  }catch(err){m.textContent=err.message+' You can still continue in view-only mode.'}
+  finally{b.disabled=false;b.textContent='Continue as admin'}};
 $g('gView').onclick=()=>launch('viewer');
 </script>
 </body>

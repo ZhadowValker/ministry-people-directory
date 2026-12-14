@@ -82,7 +82,7 @@ Roles come from how the `People Directory` Drive folder is shared — nothing is
 | **Admin** | Editor | name, merge, split, hide, confirm, import, export, write the Directory sheet |
 | **User** | Viewer | search and browse people, see their faces and photos; no editing, saving or export |
 
-Admins see one extra Google prompt ("Continue as admin") so the app may save to the shared folder. Drive itself rejects writes from Viewers, so the read-only mode can't be bypassed by editing the page. Every person who signs in must also be a *test user* of the Google Cloud project while it is in Testing mode.
+Admins also enter the shared **admin password**, then see one extra Google prompt so the app may save to the shared folder. Only a PBKDF2 hash of the password is in `web/config.js`; change it with `python scripts/admin_password.py` and paste the printed line over `adminPassword`. Because the code is public, the password is an extra lock — Drive Editor access is what really grants admin. Drive itself rejects writes from Viewers, so the read-only mode can't be bypassed by editing the page. Every person who signs in must also be a *test user* of the Google Cloud project while it is in Testing mode.
 
 ## Using the app
 Open the Pages link → Sign in with Google → the app finds `People Directory`, loads people, and fetches face images with your sign-in (no public links).
