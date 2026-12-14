@@ -2,7 +2,7 @@
    Google sign-in, Drive and Sheets requests are never touched or cached — people's data stays in Drive. */
 'use strict';
 const CACHE = 'pd-shell-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'drive.js', 'config.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'privacy.html', 'app.js', 'drive.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
