@@ -1,4 +1,5 @@
 'use strict';
+let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 /* Review app: the UI from the local review page, with Drive storage (drive.js) underneath. */
 function startApp(__DATA,__REVIEW,__ROLE){
 const RO=__ROLE!=="admin";
@@ -62,7 +63,12 @@ function toast(msg,action,fn){const t=document.createElement("div");t.className=
   const tt=$("#toasts");while(tt.children.length>=3)tt.firstElementChild.remove();tt.appendChild(t);const kill=()=>{t.classList.add("out");setTimeout(()=>t.remove(),300)};setTimeout(kill,action?6000:2400)}
 
 /* ---------- header, filters ---------- */
-function renderFilters(){
+function renderFilters(){renderFiltersReview();
+  if(view==="help"){$("#filters").innerHTML="";return}
+  if(view==="directory"){const all=S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&p.name);
+    const n=b=>b==="All"?all.length:all.filter(p=>b==="None"?!p.branch:p.branch===b).length;
+    $("#filters").innerHTML=["All",...BRANCHES,"None"].filter(b=>b==="All"||n(b)).map(b=>`<span class="chip ${dirBranch===b?"on":""}" data-b="${b}">${b==="None"?"No branch":b}<span class="n">${n(b)}</span></span>`).join("")}}
+function renderFiltersReview(){
   const all=S.order.map(id=>S.persons[id]).filter(live);
   const cnt=Object.fromEntries(FILTERS.map(([k])=>[k,all.filter(p=>inFilter(p,k)).length]));
   $("#filters").innerHTML=FILTERS.map(([k,l])=>`<span class="chip ${filter===k?"on":""}" data-f="${k}">${l}<span class="n">${cnt[k]}</span></span>`).join("")+
@@ -81,8 +87,25 @@ function cardHTML(p,i){const [t,c]=status(p);const s=sugg(p);
   return `<div class="card ${picked.has(p.id)?"picked":""}" draggable="${RO?"false":"true"}" data-id="${p.id}" style="--i:${i}" tabindex="0">
    <div class="ph"><img loading="lazy" src="${faceSrc(p.cover)}" alt="" onload="this.classList.add('ld')"><span class="count">${nPhotos(p)} 📷</span><span class="pick" data-pick></span>${c?`<span class="badge ${c}">${t}</span>`:""}</div>
    <div class="meta"><div class="nm ${p.name?"":"un"}">${esc(label(p))}</div><div class="sub">${esc(sub)}</div></div></div>`}
-function renderGrid(){const L=visible();$("#grid").innerHTML=L.length?L.map(cardHTML).join(""):`<div class="empty">Nothing here${query?" for “"+esc(query)+"”":""}.</div>`}
-function updateCard(id){const el=$(`.card[data-id="${id}"]`);const p=S.persons[id];if(!el)return;if(!live(p)||!inFilter(p,filter)){el.style.transition=".25s";el.style.opacity=0;el.style.transform="scale(.9)";setTimeout(()=>{el.remove()},250);return}
+let dirBranch="All";
+function dirPeople(){return S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&p.name&&(dirBranch==="All"||(dirBranch==="None"?!p.branch:p.branch===dirBranch))&&matches(p)).sort((a,b)=>a.name.localeCompare(b.name))}
+function renderDirectory(){const L=dirPeople();
+  if(!L.length)return $("#grid").innerHTML=`<div class="empty">${query?"No one matches “"+esc(query)+"”.":RO?"No one has been added to the directory yet.":"Name people in Review and they appear here."}</div>`;
+  let html="",last="";
+  for(const p of L){const ch=/^[A-Za-z]/.test(p.name)?p.name[0].toUpperCase():"#";if(ch!==last){html+=`<h3 class="dl">${ch}</h3>`;last=ch}
+    html+=`<button class="drow" data-id="${p.id}"><img loading="lazy" src="${faceSrc(p.cover)}" alt="" onload="this.classList.add('ld')"><span class="dt"><b>${esc(full(p))}</b><small>${esc([p.role,p.branch].filter(Boolean).join(" · ")||"—")}</small></span>${p.confirmed?'<span class="dok" title="Confirmed">✓</span>':""}</button>`}
+  $("#grid").innerHTML=`<div class="dircount">${L.length} ${L.length===1?"person":"people"}</div>`+html}
+function renderHelp(){$("#grid").innerHTML=`<article class="helpv">
+  <h2>Using the People Directory</h2>
+  <h3>Directory</h3><p>Everyone who has been named, A–Z. Filter by ministry branch with the chips at the top, search by name or role, and tap a person to see their details and photos.</p>
+  ${RO?"":`<h3>Review (admins)</h3><p>Every face group the photo scan found. Open a card to name the person, pick a title, role and branch, and switch <b>Confirmed</b> on once checked. <b>⚡ Quick name</b> walks through unnamed people one by one. Long-press (phone) or Ctrl-click (computer) to select several cards, then <b>Merge</b> if they are the same person. Inside a person, select faces to <b>split</b> them out or <b>move</b> them. Everything saves to Drive by itself; Ctrl+Z undoes.</p>
+  <h3>Add a person</h3><p><b>＋ Add</b>: choose a photo, tap the face to frame it, type the details. The photo is stored in the ministry Drive folder.</p>`}
+  <h3>Install on your phone</h3><p>Android (Chrome): menu ⋮ → <b>Install app</b> or <b>Add to Home screen</b>. iPhone (Safari): Share → <b>Add to Home Screen</b>. It opens like an app; you still sign in with Google.</p>
+  <h3>Privacy</h3><p>Photos and details stay in the AGIM Google Drive. Only people the folder is shared with can sign in${RO?"":". Share as <b>Editor</b> to make someone an admin (they also need the admin password), as <b>Viewer</b> for view-only"}.</p>
+  <h3>Keyboard</h3><p><kbd>/</kbd> search · <kbd>←</kbd><kbd>→</kbd> previous/next person · <kbd>Esc</kbd> close${RO?"":" · <kbd>Q</kbd> quick name · <kbd>A</kbd> accept suggestion · <kbd>C</kbd> confirm · <kbd>H</kbd> hide · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo"}</p>
+  </article>`}
+function renderGrid(){$("#grid").className=view==="review"?"":"dirmode";if(view==="directory")return renderDirectory();if(view==="help")return renderHelp();const L=visible();$("#grid").innerHTML=L.length?L.map(cardHTML).join(""):`<div class="empty">Nothing here${query?" for “"+esc(query)+"”":""}.</div>`}
+function updateCard(id){if(view!=="review"){renderGrid();return}const el=$(`.card[data-id="${id}"]`);const p=S.persons[id];if(!el)return;if(!live(p)||!inFilter(p,filter)){el.style.transition=".25s";el.style.opacity=0;el.style.transform="scale(.9)";setTimeout(()=>{el.remove()},250);return}
   const tmp=document.createElement("div");tmp.innerHTML=cardHTML(p,0);const n=tmp.firstElementChild;n.style.animation="none";el.replaceWith(n)}
 function refresh(){renderFilters();renderGrid();renderSel()}
 function renderSel(){$("#selbar").classList.toggle("show",picked.size>0);document.body.classList.toggle("selecting",picked.size>0);$("#selcount").textContent=`${picked.size} selected`;$("#sMerge").disabled=picked.size<2}
@@ -106,9 +129,27 @@ function moveFaces(from,faces,to){snap();const F=S.persons[from];let T;
   if(live(F))renderDrawer();else openDrawer(T.id);toast(`Moved ${faces.length} face${faces.length>1?"s":""} to ${label(T)} (${T.id})`,"Undo",doUndo)}
 
 /* ---------- drawer ---------- */
-function openDrawer(id,dx){cur=id;fsel.clear();lastFace=null;$("#drawer").classList.add("show");$("#scrim").classList.add("show");renderDrawer(dx)}
-function closeDrawer(){cur=null;$("#drawer").classList.remove("show");$("#scrim").classList.remove("show")}
-function step(d){const L=visible();if(!L.length)return;let i=L.findIndex(p=>p.id===cur);i=(i+d+L.length)%L.length;openDrawer(L[i].id,d>0?"30px":"-30px")}
+/* ---------- navigation: views (#directory #review #help), person links (#view/Person_016), back button ---------- */
+const VIEWS=RO?["directory","help"]:["directory","review","help"];
+let view=null;const stack=[];
+function parseHash(){const [v,pid]=decodeURIComponent(location.hash.slice(1)).split("/");return{v:VIEWS.includes(v)?v:(RO?"directory":"review"),pid:pid||null}}
+function hashFor(id){return "#"+view+(id?"/"+id:"")}
+function pushOv(kind,id){stack.push(kind);history.pushState({ov:kind,depth:stack.length},"",kind==="drawer"?hashFor(id):location.hash)}
+const RAW={drawer:()=>{cur=null;$("#drawer").classList.remove("show");$("#scrim").classList.remove("show")},
+  lb:()=>$("#lb").classList.remove("show"),qm:()=>{$("#qm").classList.remove("show");refresh()},add:()=>$("#addm")?.classList.remove("show"),more:()=>$("#more")?.classList.remove("show")};
+function uiClose(kind){if(stack[stack.length-1]===kind&&history.state&&history.state.ov===kind){history.back();return}
+  const i=stack.lastIndexOf(kind);if(i>=0)stack.splice(i,1);RAW[kind]();if(kind==="drawer")history.replaceState(history.state,"",hashFor())}
+window.addEventListener("popstate",e=>{const d=(e.state&&e.state.depth)||0;while(stack.length>d)RAW[stack.pop()]()});
+window.addEventListener("hashchange",()=>{const {v,pid}=parseHash();if(v!==view)setView(v,true);
+  if(pid&&S.persons[pid]&&live(S.persons[pid])&&cur!==pid){cur?renderAt(pid):(cur=pid,$("#drawer").classList.add("show"),$("#scrim").classList.add("show"),renderDrawer())}});
+function renderAt(id){cur=id;fsel.clear();lastFace=null;renderDrawer()}
+function setView(v,fromHash){view=v;if(!fromHash&&location.hash!=="#"+v)history.pushState(null,"","#"+v);
+  $$("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));document.body.dataset.view=v;picked.clear();refresh();window.scrollTo(0,0)}
+function openDrawer(id,dx){const was=$("#drawer").classList.contains("show")&&cur;cur=id;fsel.clear();lastFace=null;
+  if(was&&stack[stack.length-1]==="drawer")history.replaceState(history.state,"",hashFor(id));else if(!was)pushOv("drawer",id);
+  $("#drawer").classList.add("show");$("#scrim").classList.add("show");renderDrawer(dx)}
+function closeDrawer(){if($("#drawer").classList.contains("show"))uiClose("drawer");else RAW.drawer()}
+function step(d){const L=view==="directory"?dirPeople():visible();if(!L.length)return;let i=L.findIndex(p=>p.id===cur);i=(i+d+L.length)%L.length;openDrawer(L[i].id,d>0?"30px":"-30px")}
 function sw(k,title,sub,on,danger){return `<div class="sw ${on?"on":""} ${danger?"danger":""}" data-sw="${k}"><span class="tg"></span><span><b>${title}</b><small>${sub}</small></span></div>`}
 function renderDrawer(dx){const p=S.persons[cur];if(!live(p))return closeDrawer();const s=sugg(p),fl=META[p.id]?.flags||[];const [t,c]=status(p);
   $("#dhead").innerHTML=`<img class="big" src="${faceSrc(p.cover)}" alt=""><div><h2>${esc(label(p))}</h2><div class="sub">${p.id} · ${nPhotos(p)} photos · ${p.faces.length} faces ${c?`· <span class="badge ${c}" style="position:static">${t}</span>`:""}</div>
@@ -137,12 +178,12 @@ function syncFaceTools(){const n=fsel.size;$("#fCover").disabled=n!==1;$("#fNew"
 
 /* ---------- lightbox ---------- */
 let lbList=[],lbI=0;
-function openLB(p,startFace){lbList=photoIdx(p);lbI=startFace!=null?Math.max(0,lbList.indexOf(DATA.face_file[startFace])):0;$("#lb").classList.add("show");drawLB()}
+function openLB(p,startFace){if(!$("#lb").classList.contains("show"))pushOv("lb");lbList=photoIdx(p);lbI=startFace!=null?Math.max(0,lbList.indexOf(DATA.face_file[startFace])):0;$("#lb").classList.add("show");drawLB()}
 function drawLB(){const fi=lbList[lbI];const img=$("#lbimg");img.style.animation="none";void img.offsetWidth;img.style.animation="";img.src=photoSrc(fi);
   $("#lbcap").textContent=`${lbI+1} / ${lbList.length} · ${DATA.files[fi]}`;
   $("#lbstrip").innerHTML=lbList.map((f,i)=>`<img src="${photoSrc(f)}" loading="lazy" class="${i===lbI?"on":""}" data-i="${i}">`).join("");
   $("#lbstrip .on")?.scrollIntoView({inline:"center",block:"nearest"})}
-const closeLB=()=>$("#lb").classList.remove("show");
+const closeLB=()=>uiClose("lb");
 
 /* ---------- quick-name mode ---------- */
 function roBody(p){const row=(k,v)=>v?`<div class="rorow"><span>${k}</span><b>${esc(v)}</b></div>`:"";
@@ -162,7 +203,7 @@ function openAdd(){if(RO)return;closeDrawer();addImg=null;addPt=null;
    <div class="sec"><label for="addNotes">Notes</label><textarea class="inp" id="addNotes" placeholder="Church, place, family…"></textarea></div>
    <div class="acts"><button type="button" id="addCancel">Cancel</button><button class="pri" type="submit" id="addSave">Add person</button></div>
    <p class="sub" id="addMsg"></p></form>`;
-  m.classList.add("show");
+  pushOv("add");m.classList.add("show");
   const f=$("#addFile"),cv=$("#addCv"),drop=$("#addDrop");
   const take=file=>{if(!file||!file.type.startsWith("image/"))return;const img=new Image();img.onload=()=>{addImg=img;addPt=[img.width/2,img.height*.35];$("#addHint").hidden=true;cv.hidden=false;$("#addZoomRow").hidden=false;drawAdd();$("#addName").focus()};img.src=URL.createObjectURL(file)};
   f.onchange=()=>take(f.files[0]);
@@ -174,7 +215,7 @@ function openAdd(){if(RO)return;closeDrawer();addImg=null;addPt=null;
   m.querySelector("#addBranch").onclick=e=>{const c=e.target.closest("[data-ab]");if(!c)return;const on=c.classList.contains("on");m.querySelectorAll("[data-ab]").forEach(x=>x.classList.remove("on"));if(!on)c.classList.add("on")};
   $("#addCancel").onclick=closeAdd;m.onclick=e=>{if(e.target===m)closeAdd()};
   $("#addForm").onsubmit=saveAdd}
-function closeAdd(){$("#addm")?.classList.remove("show")}
+function closeAdd(){uiClose("add")}
 function cropBox(){const s=Math.max(40,Math.min(addImg.width,addImg.height)*$("#addZoom").value/100);let x=addPt[0]-s/2,y=addPt[1]-s/2;x=Math.max(0,Math.min(addImg.width-s,x));y=Math.max(0,Math.min(addImg.height-s,y));return[x,y,s]}
 function drawAdd(){const cv=$("#addCv");const W=Math.min(520,addImg.width),H=Math.round(addImg.height*W/addImg.width);cv.width=W;cv.height=H;const g=cv.getContext("2d"),k=W/addImg.width;
   g.drawImage(addImg,0,0,W,H);const [x,y,s]=cropBox();g.fillStyle="rgba(0,0,0,.45)";g.beginPath();g.rect(0,0,W,H);g.rect(x*k+s*k,y*k,-s*k,s*k);g.fill("evenodd");g.strokeStyle="#fff";g.lineWidth=2;g.strokeRect(x*k,y*k,s*k,s*k)}
@@ -193,8 +234,8 @@ async function saveAdd(e){e.preventDefault();const msg=$("#addMsg"),btn=$("#addS
   catch(err){console.error(err);msg.textContent="Couldn't add: "+err.message}
   finally{btn.disabled=false;btn.textContent="Add person"}}
 function openQuick(){if(RO)return;qQueue=S.order.map(id=>S.persons[id]).filter(p=>live(p)&&!p.hidden&&!p.confirmed&&!p.name).sort((a,b)=>(sugg(b)?1:0)-(sugg(a)?1:0)||nPhotos(b)-nPhotos(a)).map(p=>p.id);
-  if(!qQueue.length)return toast("Everyone has a name 🎉");qIdx=0;closeDrawer();$("#qm").classList.add("show");drawQuick()}
-function closeQuick(){$("#qm").classList.remove("show");refresh()}
+  if(!qQueue.length)return toast("Everyone has a name 🎉");qIdx=0;closeDrawer();pushOv("qm");$("#qm").classList.add("show");drawQuick()}
+function closeQuick(){uiClose("qm")}
 function drawQuick(){if(qIdx>=qQueue.length){closeQuick();return toast("Quick round finished 🎉")}
   const p=S.persons[qQueue[qIdx]];const s0=sugg(p);const bad=(META[p.id]?.flags||[]).some(x=>x.includes("likely wrong"));const s=bad?null:s0;const others=p.faces.filter(f=>f!==p.cover).slice(0,7);
   $("#qm").innerHTML=`<div class="top"><button id="qX">✕ Exit</button><div class="pbar"><i style="width:${qIdx/qQueue.length*100}%"></i></div><span class="progress-txt">${qIdx+1} / ${qQueue.length}</span></div>
@@ -229,14 +270,20 @@ async function exportDirectory(){const b=$("#bSheet");b.disabled=true;b.textCont
   catch(e){console.error(e);toast("Couldn't write the sheet: "+e.message.slice(0,80))}
   finally{b.disabled=false;b.textContent="Directory sheet"}}
 /* ---------- events ---------- */
-$("#filters").addEventListener("click",e=>{const c=e.target.closest("[data-f]");if(c){filter=c.dataset.f;refresh()}});
+$("#filters").addEventListener("click",e=>{const bb=e.target.closest("[data-b]");if(bb){dirBranch=bb.dataset.b;refresh();return}const c=e.target.closest("[data-f]");if(c){filter=c.dataset.f;refresh()}});
 $("#filters").addEventListener("change",e=>{if(e.target.id==="sort"){sort=e.target.value;renderGrid()}});
 $("#filters").addEventListener("input",e=>{if(e.target.id==="sz"){document.documentElement.style.setProperty("--cw",e.target.value+"px");try{localStorage.setItem(KEY+".cw",e.target.value)}catch(_){}}});
 let qt;$("#q").addEventListener("input",e=>{clearTimeout(qt);qt=setTimeout(()=>{query=e.target.value.trim().toLowerCase();renderGrid()},120)});
-$("#grid").addEventListener("click",e=>{const card=e.target.closest(".card");if(!card)return;const id=card.dataset.id;
+$("#grid").addEventListener("click",e=>{const dr=e.target.closest(".drow");if(dr)return openDrawer(dr.dataset.id);
+  if(longPressed){longPressed=false;return}const card=e.target.closest(".card");if(!card)return;const id=card.dataset.id;
   if(!RO&&(e.target.closest("[data-pick]")||e.ctrlKey||e.metaKey||(picked.size&&e.shiftKey))){picked.has(id)?picked.delete(id):picked.add(id);card.classList.toggle("picked");renderSel();return}
   openDrawer(id)});
 $("#grid").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("card"))openDrawer(e.target.dataset.id)});
+let lpT=null,longPressed=false;
+$("#grid").addEventListener("pointerdown",e=>{if(RO||e.pointerType==="mouse")return;const c=e.target.closest(".card");if(!c)return;
+  lpT=setTimeout(()=>{longPressed=true;const id=c.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);c.classList.toggle("picked");renderSel();navigator.vibrate?.(15)},450)});
+["pointerup","pointercancel","pointermove"].forEach(t=>$("#grid").addEventListener(t,e=>{if(t==="pointermove"&&Math.abs(e.movementX)+Math.abs(e.movementY)<4)return;clearTimeout(lpT)}));
+$("#grid").addEventListener("contextmenu",e=>{if(e.target.closest(".card")&&!RO)e.preventDefault()});
 let dragId=null;
 $("#grid").addEventListener("dragstart",e=>{if(RO){e.preventDefault();return}const c=e.target.closest(".card");if(!c)return;dragId=c.dataset.id;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragId)});
 $("#grid").addEventListener("dragend",e=>{$$(".dragging,.drop").forEach(x=>x.classList.remove("dragging","drop"));dragId=null});
@@ -280,12 +327,21 @@ $("#qm").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("#lb").classList.
 $("#bQuick").onclick=openQuick;$("#bAdd").onclick=openAdd;$("#bSave").onclick=()=>{persist();PD.saveNow().then(()=>toast("Saved to Drive ✓"))};$("#bBackup").onclick=saveFile;$("#bSheet").onclick=exportDirectory;$("#bOut").onclick=PD.signOut;$("#bCsv").onclick=exportCSV;$("#bLoad").onclick=()=>$("#file").click();
 $("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());snap();S=reconcile(o);persist();refresh();closeDrawer();toast("Loaded "+f.name,"Undo",doUndo)}catch(err){toast("Couldn't read that file")}e.target.value=""};
 $("#bTheme").onclick=()=>{const d=document.documentElement;const t=d.dataset.theme==="dark"?"light":"dark";d.dataset.theme=t;try{localStorage.setItem(KEY+".theme",t)}catch(_){}};
-$("#bHelp").onclick=()=>$("#help").classList.add("show");$("#helpx").onclick=()=>$("#help").classList.remove("show");$("#help").onclick=e=>{if(e.target.id==="help")$("#help").classList.remove("show")};
+$("#bHelp").onclick=()=>setView("help");
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.v)return setView(b.dataset.v);
+  if(b.dataset.act==="quick")return openQuick();if(b.dataset.act==="add")return openAdd();
+  if(b.dataset.act==="more"){let m=$("#more");if(!m){m=document.createElement("div");m.id="more";m.className="more";document.body.appendChild(m)}
+    const it=(id,l)=>`<button data-click="${id}">${l}</button>`;
+    m.innerHTML=`<div class="msheet"><div class="mgrab"></div>${RO?"":it("bSave","Save to Drive now")+it("bSheet","Write Directory sheet")+it("bLoad","Import review file")+it("bBackup","Download backup")+it("bCsv","Export CSV")}${it("bTheme","Light / dark")}${installEvt?'<button data-click="install">Install app</button>':""}${it("bOut","Sign out")}</div>`;
+    pushOv("more");m.classList.add("show");
+    m.onclick=ev=>{const t=ev.target.closest("[data-click]");if(ev.target===m||t){uiClose("more");if(t){if(t.dataset.click==="install")installEvt?.prompt();else $("#"+t.dataset.click).click()}}}}});$("#helpx").onclick=()=>$("#help").classList.remove("show");$("#help").onclick=e=>{if(e.target.id==="help")$("#help").classList.remove("show")};
 document.addEventListener("keydown",e=>{
   const typing=e.target.matches("input,textarea,select");
   if(RO&&(((e.ctrlKey||e.metaKey)&&/^[sz]$/i.test(e.key))||(!typing&&!e.ctrlKey&&!e.metaKey&&/^[qach]$/i.test(e.key))))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();persist();return PD.saveNow().then(()=>toast("Saved to Drive ✓"))}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!typing){e.preventDefault();return doUndo()}
+  if(e.key==="Escape"&&$("#more")?.classList.contains("show"))return uiClose("more");
   if(e.key==="Escape"&&$("#addm")?.classList.contains("show")){if(typing)e.target.blur();return closeAdd()}
   if($("#addm")?.classList.contains("show"))return;
   if(e.key==="Escape"){if($("#help").classList.contains("show"))return $("#help").classList.remove("show");if($("#lb").classList.contains("show"))return closeLB();if($("#qm").classList.contains("show"))return closeQuick();if(typing)return e.target.blur();if(cur)return closeDrawer();if(picked.size){picked.clear();refresh()}return}
@@ -301,5 +357,7 @@ document.addEventListener("keydown",e=>{
     if(e.key.toLowerCase()==="h")$('[data-sw="hidden"]')?.click()}});
 /* init */
 try{const t=localStorage.getItem(KEY+".theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;const cw=localStorage.getItem(KEY+".cw");if(cw)document.documentElement.style.setProperty("--cw",cw+"px")}catch(_){}
-refresh();
+{const {v,pid}=parseHash();view=v;$$("[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===v);if(b.dataset.v==="review"&&RO)b.remove()});
+  $$('#tabs [data-act="quick"],#tabs [data-act="add"]').forEach(b=>RO&&b.remove());document.body.dataset.view=v;history.replaceState(null,"","#"+v);
+  refresh();if(pid&&S.persons[pid]&&live(S.persons[pid]))openDrawer(pid)}
 }

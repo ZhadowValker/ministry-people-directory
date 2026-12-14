@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>People Review · AGIM</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a3cff">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AGIM People">
 <style>
 :root{--bg:#f4f2ee;--panel:#fffdf9;--ink:#1d1b18;--mute:#77716a;--line:#e4dfd6;--acc:#7a3cff;--acc2:#b48cff;--ok:#1f9d6b;--warn:#d98a00;--bad:#d64545;--shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06);--r:14px}
 [data-theme=dark]{--bg:#121116;--panel:#1b1a21;--ink:#f1eef7;--mute:#9a94a8;--line:#2d2b36;--acc:#a37bff;--acc2:#6b45d6;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
@@ -40,7 +46,7 @@ header{position:sticky;top:0;z-index:20;display:flex;gap:10px;align-items:center
 .size{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:12px}
 /* selection bar */
 .selbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:30;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);padding:8px 10px 8px 16px;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
-.selbar.show{transform:translate(-50%,0)}
+.selbar.show{transform:translate(-50%,0)}.selbar:not(.show){visibility:hidden;transition:transform .35s,visibility 0s .35s}
 .selbar button{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 30%,transparent)}
 .selbar button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 /* grid */
@@ -155,7 +161,40 @@ textarea.inp{min-height:64px;resize:vertical}
 .help.show{display:grid;animation:fade .2s}
 .help>div{background:var(--panel);border-radius:18px;padding:22px 26px;min-width:320px;box-shadow:var(--shadow)}
 .help table{border-collapse:collapse}.help td{padding:5px 12px 5px 0}
-@media (max-width:700px){header{flex-wrap:wrap}.progress-txt{display:none}main{--cw:130px!important}}
+/* tabs: inline in the header on wide screens, a bottom bar on phones */
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{border:0;background:transparent;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:6px;color:var(--mute)}
+.tabs button.on{background:var(--acc);color:#fff}.tabs svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs .mob{display:none}
+main.dirmode{display:block;max-width:760px;margin:0 auto}
+.dircount{color:var(--mute);font-size:13px;margin:4px 2px 8px}.dl{margin:18px 4px 6px;font-size:13px;color:var(--acc);letter-spacing:.5px}
+.drow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:none}
+.drow:hover{transform:none;border-color:var(--acc)}.drow img{width:52px;height:52px;border-radius:14px;object-fit:cover;background:var(--line);flex:none;opacity:0;transition:opacity .3s}.drow img.ld{opacity:1}
+.drow .dt{flex:1;min-width:0}.drow b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drow small{color:var(--mute);font-size:13px}.dok{color:var(--ok);font-weight:700}
+.helpv{max-width:680px;margin:0 auto;padding:4px 4px 40px;font-size:16px;line-height:1.6}.helpv h2{font-size:24px;margin:8px 0 6px}.helpv h3{font-size:17px;margin:22px 0 4px}.helpv p{margin:0;color:var(--ink)}
+.more{position:fixed;inset:0;z-index:58;background:rgba(10,8,20,.4);display:none;align-items:flex-end}.more.show{display:flex;animation:fade .2s}
+.msheet{width:100%;background:var(--panel);border-radius:20px 20px 0 0;padding:8px 14px calc(16px + env(safe-area-inset-bottom));display:grid;gap:6px;animation:sheet .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes sheet{from{transform:translateY(100%)}}.mgrab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 8px}.msheet button{padding:14px;text-align:left;font-size:16px;border-radius:12px}
+@media (max-width:700px){
+  header{flex-wrap:wrap;gap:8px;padding:10px 12px calc(8px) max(12px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top))}
+  .brand .bt{display:none}.search{order:5;flex:1 1 100%;max-width:none}.search kbd{display:none}.search input{font-size:16px}
+  .ring,.progress-txt,#bAdd,#bQuick,#bSave,#bSheet,#bBackup,#bLoad,#bCsv,#bTheme,#bHelp,#bOut{display:none!important}
+  #pdRole{margin-left:auto}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:35;border-radius:0;border:0;border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(12px)}
+  .tabs .mob{display:flex}.tabs button{flex-direction:column;gap:2px;font-size:11px;padding:6px 4px;flex:1;min-height:52px;justify-content:center}
+  .tabs button.on{background:transparent;color:var(--acc)}.tabs svg{width:22px;height:22px}
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+  .dhead{flex-wrap:wrap;row-gap:6px}.navbtns{order:-1;flex:1 1 100%;justify-content:flex-end;margin:-6px -4px 0}.dhead h2{font-size:18px}
+  .bar{flex-wrap:nowrap;overflow-x:auto;padding:10px 12px 4px;scrollbar-width:none}.bar .chip{flex:none}.bar .size,.bar .spacer{display:none}
+  main{--cw:128px!important;padding:8px 12px 30px;gap:10px}main.dirmode{padding:4px 12px 30px}
+  .selbar{bottom:calc(78px + env(safe-area-inset-bottom))}.toasts{bottom:calc(80px + env(safe-area-inset-bottom));left:12px;right:12px}
+  aside{width:100vw}.dhead{padding:14px}.dhead .big{width:72px;height:72px}.dbody{padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+  .faces{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}.ftools .hint{display:none}
+  .qm .hero{width:150px;height:150px;border-radius:24px}.qm .mini img{width:38px;height:38px}.qm{justify-content:flex-start;padding-top:70px;overflow:auto}
+  .lb .nv{width:42px;height:42px}.lb .prev{left:6px}.lb .next{right:6px}
+  .addm{padding:0}.addbox{border-radius:0;min-height:100%}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -184,7 +223,15 @@ header button{white-space:nowrap}header{flex-wrap:wrap}
 .rorow{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.rorow span{color:var(--mute);font-size:13px}.rorow b{font-weight:500}</style>
 
 <header>
-  <div class="brand"><i></i>People Review</div>
+  <div class="brand"><i></i><span class="bt">People</span></div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button data-v="directory"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Directory</span></button>
+    <button data-v="review"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Review</span></button>
+    <button data-act="quick" class="mob"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Quick</span></button>
+    <button data-act="add" class="mob"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button>
+    <button data-v="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg><span>Help</span></button>
+    <button data-act="more" class="mob"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
+  </nav>
   <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search names, roles, Person id…" autocomplete="off"><kbd>/</kbd></div>
   <div class="spacer"></div>
   <div class="ring" title="Confirmed people"><svg width="40" height="40"><circle class="bgc" cx="20" cy="20" r="16"/><circle class="fg" id="ringfg" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><b id="ringpct">0%</b></div>
@@ -222,6 +269,7 @@ header button{white-space:nowrap}header{flex-wrap:wrap}
 <input type="file" id="file" accept=".json,application/json" hidden>
 <datalist id="dlNames"></datalist><datalist id="dlPeople"></datalist>
 
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer onload="window.gisReady&&gisReady()"></script>
 <script src="drive.js"></script>

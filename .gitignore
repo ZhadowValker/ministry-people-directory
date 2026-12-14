@@ -8,6 +8,7 @@ People/
 *.jpg
 *.jpeg
 *.png
+!web/icons/*.png
 *.webp
 *.heic
 *.json

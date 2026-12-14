@@ -85,6 +85,10 @@ Roles come from how the `People Directory` Drive folder is shared — nothing is
 Admins also enter the shared **admin password**, then see one extra Google prompt so the app may save to the shared folder. Only a PBKDF2 hash of the password is in `web/config.js`; change it with `python scripts/admin_password.py` and paste the printed line over `adminPassword`. Because the code is public, the password is an extra lock — Drive Editor access is what really grants admin. Drive itself rejects writes from Viewers, so the read-only mode can't be bypassed by editing the page. Every person who signs in must also be a *test user* of the Google Cloud project while it is in Testing mode.
 
 ## Using the app
+**Install it:** it's a PWA. Android Chrome → ⋮ → *Install app*; iPhone Safari → Share → *Add to Home Screen*. Only the app's own files are cached (`web/sw.js`); Google sign-in, Drive and Sheets calls are never cached.
+
+**Sections:** *Directory* (everyone named, A–Z, by branch), *Review* (admins: every face group), *Help*. Links work per person, e.g. `…/#directory/Person_016`, and the phone's back button closes panels. On phones the sections sit in a bottom tab bar, with Quick name, Add and More; long-press a card to select it.
+
 Open the Pages link → Sign in with Google → the app finds `People Directory`, loads people, and fetches face images with your sign-in (no public links).
 - **⚡ Quick name** (Q): one person at a time, Enter to save and go to the next, Ctrl+Enter to also confirm.
 - Drag a card onto another to merge; select faces in a person to split; Ctrl+Z undoes.

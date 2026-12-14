@@ -12,13 +12,14 @@ from pathlib import PurePosixPath
 BLOCK_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".gif", ".bmp", ".tif", ".tiff",
              ".csv", ".tsv", ".xlsx", ".xls", ".ods", ".json", ".jsonl", ".onnx", ".traineddata", ".zip", ".pdf", ".docx"}
 ALLOW = {"config.example.json", "web/manifest.json", ".vscode/settings.json"}
+ALLOW_PREFIX = ("web/icons/",)  # app icons, drawn in code — not photos of people
 BLOCK_DIRS = {"faces", "photos", "data", "_people_work", "People", "canva pics", "_duplicates", "_requested"}
 MAX_BYTES = 300_000
 
 
 def bad(path: str, size: int | None):
     p = PurePosixPath(path)
-    if path in ALLOW:
+    if path in ALLOW or path.startswith(ALLOW_PREFIX):
         return None
     if p.suffix.lower() in BLOCK_EXT:
         return f"data-like file type {p.suffix}"
