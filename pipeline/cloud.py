@@ -58,8 +58,16 @@ class Drive:
             return self._tok
         body = urllib.parse.urlencode({"client_id": self.cid, "client_secret": self.secret,
                                        "refresh_token": self.refresh, "grant_type": "refresh_token"}).encode()
-        with self.open(urllib.request.Request("https://oauth2.googleapis.com/token", data=body, method="POST")) as r:
-            j = json.loads(r.read())
+        try:
+            with self.open(urllib.request.Request("https://oauth2.googleapis.com/token", data=body, method="POST")) as r:
+                j = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read() or b"{}")
+            except ValueError:
+                err = {}
+            raise RuntimeError(f"Google refused the scan's sign-in (HTTP {e.code}): {err.get('error', '?')} - {err.get('error_description', '')}. "
+                               "Check PD_CLIENT_ID / PD_CLIENT_SECRET belong to the Scanner client and PD_REFRESH_TOKEN was made with it.") from None
         self._tok, self._exp = j["access_token"], time.time() + int(j.get("expires_in", 3600)) - 120
         return self._tok
 
